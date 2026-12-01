@@ -58,6 +58,9 @@ def _extract_has_part_ids(crate_data: Dict[str, Any]) -> Optional[Set[str]]:
         part_id: object = part.get("@id")
         if not isinstance(part_id, str) or not part_id.strip():
             return None
+        # A folder is documented too, and is not a file.
+        if part_id.endswith("/"):
+            continue
         # A file is named by its path, or by an identifier whose node says its paths in its history; a
         # file may be at several paths (a copy is the same file).
         node: Optional[Dict[str, Any]] = nodes.get(part_id)
@@ -77,6 +80,28 @@ def _extract_has_part_ids(crate_data: Dict[str, Any]) -> Optional[Set[str]]:
             file_ids.add(normalized_id)
 
     return file_ids
+
+
+def _extract_folder_ids(crate_data: Dict[str, Any]) -> Optional[Set[str]]:
+    """The folders the RO-Crate documents: the parts of the root that are named by a path with a slash at its end."""
+    graph_data: object = crate_data.get("@graph")
+    if not isinstance(graph_data, list):
+        return None
+    root: Optional[Dict[str, Any]] = next(
+        (node for node in graph_data if isinstance(node, dict) and node.get("@id") == "./"), None
+    )
+    if root is None:
+        return None
+    has_part: object = root.get("hasPart")
+    if has_part is None:
+        return set()
+    if not isinstance(has_part, list):
+        return None
+    return {
+        _normalize_file_id(part["@id"])
+        for part in has_part
+        if isinstance(part, dict) and isinstance(part.get("@id"), str) and part["@id"].endswith("/")
+    }
 
 
 def _extract_file_nodes(crate_data: Dict[str, Any]) -> Optional[Dict[str, Dict[str, Any]]]:
@@ -189,6 +214,16 @@ def problems(
         return [
             f"the files of the RO-Crate are not the files of the container"
             f"{_difference(expected_file_ids, crate_file_ids, 'only in the container', 'only in the RO-Crate')}"
+        ]
+
+    expected_folder_ids: Set[str] = set(files.folders())
+    crate_folder_ids: Optional[Set[str]] = _extract_folder_ids(crate_data)
+    if crate_folder_ids is None:
+        return ["the folders of the RO-Crate cannot be read"]
+    if crate_folder_ids != expected_folder_ids:
+        return [
+            f"the folders of the RO-Crate are not the folders of the container"
+            f"{_difference(expected_folder_ids, crate_folder_ids, 'only in the container', 'only in the RO-Crate')}"
         ]
 
     problem: Optional[str] = _metadata_problem(files, expected_file_ids, crate_data)

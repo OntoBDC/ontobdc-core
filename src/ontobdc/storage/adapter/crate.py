@@ -70,9 +70,33 @@ class ContainerRoCrate:
                 file_paths.extend(CrateFileHistory.paths_of(node if isinstance(node, dict) else {"@id": part_id}))
                 continue
 
-            file_paths.append(cls._path_of(part_id))
+            path: str = cls._path_of(part_id)
+            # A folder is documented too, and is not a file.
+            if not path.endswith("/"):
+                file_paths.append(path)
 
         return sorted(set(file_paths))
+
+    @classmethod
+    def folder_paths(cls, container_path: Path) -> List[str]:
+        """
+        Return the path of every folder the container's crate documents, each with a slash at its end.
+        """
+        root_node: Dict[str, Any] = cls._root_node_of(cls.of(container_path))
+        parts: Any = root_node.get(cls.HAS_PART_KEY)
+        if parts is None:
+            return []
+        if not isinstance(parts, list):
+            raise ValueError(
+                f"The RO-Crate of the container at {container_path} states its parts as something other than a list."
+            )
+
+        paths: List[str] = []
+        for part in parts:
+            part_id: Any = part.get(cls.NODE_ID_KEY) if isinstance(part, dict) else None
+            if isinstance(part_id, str) and part_id.strip() and cls._path_of(part_id).endswith("/"):
+                paths.append(cls._path_of(part_id))
+        return sorted(set(paths))
 
     @classmethod
     def file_hash(cls, container_path: Path) -> str:

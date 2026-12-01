@@ -1,6 +1,7 @@
 import json
 from typing import Any, Dict, List, Optional, Tuple, Type
 
+from ontobdc.cli.adapter.tree import CommandTreeAdapter
 from ontobdc.cli.domain.port.response import ResponseWidgetAdapterPort
 from ontobdc.cli.component.widget.tree import TreeWidget
 from ontobdc.cli.component.widget.graph import GraphWidget
@@ -269,6 +270,13 @@ class HelpCommandResponseWidgetAdapter(BaseResponseWidgetAdapter):
         key: Any
         value: Any
         for key, value in items:
+            if key == "Commands":
+                if plain_pairs:
+                    widgets.append(KeyValueWidget(pairs=plain_pairs))
+                    plain_pairs = []
+                widgets.append(TextWidget(heading=self._format_label(key)))
+                widgets.append(CodeBlockWidget(text=CommandTreeAdapter.render_catalog(value)))
+                continue
             if isinstance(value, str) and "\n" in value.strip():
                 label: str = self._format_label(key)
                 if plain_pairs:

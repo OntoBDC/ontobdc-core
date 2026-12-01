@@ -69,14 +69,37 @@ class DaysCatalogedCapability(TransactionCapability):
     def description(self, lang: str = "en") -> str:
         return ActionDatesCatalogProcessState.DAYS_CATALOGED.description(lang)
 
-    def execute(self, context: CliContextPort) -> Dict[str, Any]:
+    @classmethod
+    def _targets(cls, context: CliContextPort) -> Tuple[Path, EntityRepositoryPort, str]:
+        """The container, the repository of its entities and the IRI of the entity of a day."""
         container_path: Path = Path(
-            RequiredParameter.of(context, self.CONTAINER_KEY)
+            RequiredParameter.of(context, cls.CONTAINER_KEY)
         ).expanduser().resolve()
         ContainerEntityRepository.provide(context)
         repository: EntityRepositoryPort = EntityWriteRequest.repository(context)
 
-        day_iri: str = str(EntityUriResolvedCapability.resolve(self.DAY_ENTITY))
+        return container_path, repository, str(EntityUriResolvedCapability.resolve(cls.DAY_ENTITY))
+
+    @classmethod
+    def is_cataloged(cls, context: CliContextPort) -> bool:
+        """
+        Whether every date of the files has its day, with all the files of the date related to it: what executing
+        it would leave, so it would change nothing. It only reads.
+        """
+        container_path: Path
+        repository: EntityRepositoryPort
+        day_iri: str
+        container_path, repository, day_iri = cls._targets(context)
+        documents: Dict[str, List[str]] = cls._documents_by_date(container_path)
+        existing: Dict[str, Tuple[str, Set[str]]] = cls._existing_days(container_path, repository, day_iri)
+
+        return all(date in existing and set(iris) <= existing[date][1] for date, iris in documents.items())
+
+    def execute(self, context: CliContextPort) -> Dict[str, Any]:
+        container_path: Path
+        repository: EntityRepositoryPort
+        day_iri: str
+        container_path, repository, day_iri = self._targets(context)
         documents: Dict[str, List[str]] = self._documents_by_date(container_path)
         existing: Dict[str, Tuple[str, Set[str]]] = self._existing_days(container_path, repository, day_iri)
         store: ContainerEntityStore = ContainerEntityStore(repository, container_path)

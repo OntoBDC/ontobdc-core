@@ -121,6 +121,20 @@ statechart:
           en: "The container RO-Crate metadata is synchronized with the current container resources and is valid."
           pt-br: "Os metadados RO-Crate do container estão sincronizados com os recursos atuais e são válidos."
         transitions:
+          - target: days_cataloged
+            guard: handler.can_transit_to(to_state = ContainerRefreshProcessStatePort.DAYS_CATALOGED)
+            action: handler.perform_state_transition(to_state = ContainerRefreshProcessStatePort.DAYS_CATALOGED)
+            contract:
+              - after: handler.validate_state_transition(from_state = ContainerRefreshProcessStatePort.CONTAINER_RO_CRATE_UPDATED, to_state = ContainerRefreshProcessStatePort.DAYS_CATALOGED)
+
+      - name: days_cataloged
+        label:
+          en: "Days Cataloged"
+          pt-br: "Dias Catalogados"
+        description:
+          en: "Each date of the timestamps the RO-Crate records for the files has its day, and each file is a related document of the day of its date."
+          pt-br: "Cada data dos timestamps que o RO-Crate registra para os arquivos tem o seu dia, e cada arquivo é documento relacionado do dia de sua data."
+        transitions:
           # No action: reaching the final state is the machine acknowledging
           # that every step ran, not a step of its own — there is no
           # container_updated capability to execute here.
@@ -132,6 +146,6 @@ statechart:
           en: "Updated Container"
           pt-br: "Container atualizado"
         description:
-          en: "The container is healthy and clean, and its Data Package and RO-Crate metadata are updated."
-          pt-br: "O container está saudável e limpo e seus metadados Data Package e RO-Crate estão atualizados."
+          en: "The container is healthy and clean, its Data Package and RO-Crate metadata are updated and the days of its files are cataloged."
+          pt-br: "O container está saudável e limpo, seus metadados Data Package e RO-Crate estão atualizados e os dias de seus arquivos estão catalogados."
         type: final

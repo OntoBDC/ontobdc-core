@@ -53,7 +53,7 @@ class AnnotationMoveGeometryCommand(CliCommandPort):
             {
                 "accepts": ["--container"],
                 "valued": True,
-                "parameter": Request.CONTAINER_KEY,
+                "parameter": "container",
                 "description": (
                     "Select the container that keeps the annotation, by storage identifier. When omitted, the "
                     "container is resolved from the current working directory."

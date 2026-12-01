@@ -80,16 +80,16 @@ class AnnotateBaseCommand(CliCommandPort, LoggerAwarePort):
                 self._logger,
             ).get_all()
         ]
-        command_tree: str = CommandTreeAdapter(
+        adapter: CommandTreeAdapter = CommandTreeAdapter(
             logger=self._logger,
             root_package="ontobdc",
             executable=self.EXECUTABLE,
             command_classes=component_commands,
-        ).render()
+        )
 
-        content: Dict[str, str] = {
+        content: Dict[str, Any] = {
             "Usage": f"{self.EXECUTABLE} {self.COMPONENT} [flags/parameters]",
-            "Commands": command_tree,
+            "Commands": adapter.catalog(),
         }
 
         return HelpCommandResponse(

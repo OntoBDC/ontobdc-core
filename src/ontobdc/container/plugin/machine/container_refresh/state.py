@@ -18,6 +18,7 @@ class ContainerRefreshProcessState(ContainerRefreshProcessStatePort):
     CONTAINER_CLEANED = "__container_cleaned__"
     CONTAINER_DATAPACKAGE_UPDATED = "__container_datapackage_updated__"
     CONTAINER_RO_CRATE_UPDATED = "__container_ro_crate_updated__"
+    DAYS_CATALOGED = "__days_cataloged__"
     CONTAINER_UPDATED = "__container_updated__"
 
     def __init__(self, _: str) -> None:

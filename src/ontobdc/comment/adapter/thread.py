@@ -7,6 +7,7 @@ from rdflib import Graph, Literal, Namespace, URIRef
 from rdflib.namespace import DCTERMS, RDF, XSD
 
 from ontobdc.container.adapter.entity_listing import ContainerEntities
+from ontobdc.shared.domain.vocabulary import OBDC
 
 
 class CommentThread:
@@ -32,9 +33,11 @@ class CommentThread:
     SUFFIX: ClassVar[str] = ".ttl"
     FORMAT: ClassVar[str] = "turtle"
 
-    def __init__(self, dataset_path: Path, entity_id: str) -> None:
+    def __init__(self, dataset_path: Path, entity_id: str, prefixes: Optional[Dict[str, str]] = None) -> None:
+        """``prefixes`` maps the prefixes the file declares, besides its own, to their namespaces."""
         self._dataset_path: Path = dataset_path.expanduser().resolve()
         self._entity_id: str = entity_id
+        self._prefixes: Dict[str, str] = prefixes or {}
 
     @property
     def path(self) -> Path:
@@ -162,6 +165,16 @@ class CommentThread:
         self._write(graph)
         return ids
 
+    def relate(self, entity_iri: str) -> None:
+        """
+        Says that the entity of the thread is related to the entity with the IRI: ``obdc:relatedEntity``, kept beside the
+        comments, in the same file. Saying it again changes nothing.
+        """
+        graph: Graph = self._read()
+        self._bind(graph)
+        graph.add((self.entity, OBDC.relatedEntity, URIRef(entity_iri)))
+        self._write(graph)
+
     def set_authors(self, authors: Dict[str, str]) -> None:
         """
         Gives each comment, by its id, the entity that wrote it, in place of the author it had: ``authors`` maps the id of
@@ -171,6 +184,7 @@ class CommentThread:
             LookupError: the thread has no such comment.
         """
         graph: Graph = self._read()
+        self._bind(graph)
         comment_id: str
         for comment_id in authors:
             if (self.comment_iri(comment_id), RDF.type, self.SOCIAL.Comment) not in graph:
@@ -291,8 +305,13 @@ class CommentThread:
     def _bind(self, graph: Graph) -> None:
         graph.bind("social", self.SOCIAL)
         graph.bind("sioc", self.SIOC)
-        graph.bind("schema", self.SCHEMA)
+        graph.bind("schema", self.SCHEMA, replace=True)
         graph.bind("dcterms", DCTERMS)
+        graph.bind("obdc", OBDC)
+        prefix: str
+        namespace: str
+        for prefix, namespace in self._prefixes.items():
+            graph.bind(prefix, Namespace(namespace), replace=True)
 
     @staticmethod
     def _text(graph: Graph, subject: Any, predicate: Any) -> str:

@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Type
+from typing import Any, Dict, List, Optional, Tuple, Type
 
 from ontobdc.cli.adapter.tree import CommandTreeAdapter
 from ontobdc.cli.adapter.logger import NullLogRepository
@@ -77,9 +77,8 @@ class CliHelpCommand(CliCommandPort, LoggerAwarePort):
         """
         Map each top-level command to the description of its entry command.
 
-        The entry command of a component is the one whose id is ``base`` or
-        the component name itself; when there is none, the first command
-        found stands in for it. The ``cli`` component is skipped: its
+        The entry command of a component is the one whose id is ``base``, the
+        component name or ``<component>_base``; a component without one is an error. The ``cli`` component is skipped: its
         commands are the root flags, not a top-level command.
         """
         summaries: Dict[str, str] = {}
@@ -101,13 +100,13 @@ class CliHelpCommand(CliCommandPort, LoggerAwarePort):
             if not commands:
                 continue
 
-            entry_command: Type[CliCommandPort] = next(
-                (
-                    command for command in commands
-                    if command.METADATA.id in ("base", component)
-                ),
-                commands[0],
+            entry_ids: Tuple[str, str, str] = ("base", component, f"{component}_base")
+            entry_command: Optional[Type[CliCommandPort]] = next(
+                (command for command in commands if command.METADATA.id in entry_ids),
+                None,
             )
+            if entry_command is None:
+                raise ValueError(f"The component '{component}' has no entry command, with id {' or '.join(entry_ids)}.")
             summaries[component] = str(entry_command.METADATA.description or "").strip()
 
         return summaries

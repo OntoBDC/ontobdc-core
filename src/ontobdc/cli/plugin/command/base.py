@@ -51,17 +51,17 @@ class CliBaseCommand(CliCommandPort, LoggerAwarePort):
         return CliBaseCommand.accepts(self._request.command_args)
 
     def run(self) -> CommandResponse:
-        command_tree: str = CommandTreeAdapter(
+        adapter: CommandTreeAdapter = CommandTreeAdapter(
             logger=self._logger,
             root_package="ontobdc",
             executable="ontobdc",
-        ).render()
+        )
 
         return HelpCommandResponse(
             title="OntoBDC Commands",
             description="Available commands and options.",
             content={
                 "Usage": "ontobdc <command> [flags/parameters]",
-                "Commands": command_tree,
+                "Commands": adapter.catalog(),
             },
         )

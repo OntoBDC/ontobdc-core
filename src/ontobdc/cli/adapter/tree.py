@@ -240,8 +240,13 @@ class CommandTreeAdapter:
         )
         self._logger: LogRepositoryPort = logger
         self._explicit_commands: List[Tuple[str, Type[CliCommandPort]]] = explicit_pairs
-        self._tree_renderer: TerminalTreeAdapter = TerminalTreeAdapter(
-            root_label=executable,
+        self._tree_renderer: TerminalTreeAdapter = self._terminal_tree(executable)
+
+    @staticmethod
+    def _terminal_tree(root_label: str) -> TerminalTreeAdapter:
+        """The renderer of the tree of the commands, with the root named after the program."""
+        return TerminalTreeAdapter(
+            root_label=root_label,
             flag_styler=TerminalTreeAdapter.default_flag_styler,
             piece_separator=" | ",
             connector_branch="├── ",
@@ -352,11 +357,78 @@ class CommandTreeAdapter:
             paths.extend(sibling_paths)
         return paths
 
-    def render(self) -> str:
-        discovered: Dict[str, List[Type[CliCommandPort]]] = self._discover()
-        trie: Dict[str, Dict[str, Any]] = self._to_simple_trie(self._to_description(discovered))
+    def catalog(self) -> List[Dict[str, Any]]:
+        """
+        The commands discovered, as data: for each one the program it runs under, its module, its id and description, and
+        its arguments, each with the flags it accepts, whether it takes a value, whether it is optional, what the value
+        is called and what the argument does. It is what the tree of the commands is drawn from, and what a caller that is
+        not a terminal reads in place of the drawing.
+        """
+        entries: List[Dict[str, Any]] = []
+        module: str
+        for module, commands in self._discover().items():
+            command_class: Type[CliCommandPort]
+            for command_class in commands:
+                metadata: CliCommandMetadata = command_class.METADATA
+                entries.append({
+                    "program": self._executable,
+                    "module": module,
+                    "id": metadata.id,
+                    "description": str(metadata.description),
+                    "arguments": [
+                        {
+                            "accepts": list(argument["accepts"]),
+                            "valued": bool(argument.get("valued", False)),
+                            "optional": bool(argument.get("optional", False)),
+                            "description": str(argument["description"]),
+                            "parameter": str(argument["parameter"]) if argument.get("parameter") else None,
+                            "type": str(argument["type"]) if argument.get("type") else None,
+                        }
+                        for argument in metadata.arguments
+                    ],
+                })
+        return entries
 
-        return self._tree_renderer.render_trie(trie)
+    def help_content(self, usage: str) -> Dict[str, Any]:
+        """The content of a response that lists the commands: how to use them, and the catalog."""
+        return {"Usage": usage, "Commands": self.catalog()}
+
+    def render(self) -> str:
+        return self.render_catalog(self.catalog())
+
+    @classmethod
+    def render_catalog(cls, catalog: List[Dict[str, Any]]) -> str:
+        """
+        The tree of the commands of a catalog, as the terminal shows it: the program at the root, a branch for each module
+        and under it the usage of each command with its description.
+
+        Raises:
+            ValueError: the catalog has the commands of more than one program, which the tree cannot show under one root.
+        """
+        programs: Set[str] = {str(entry["program"]) for entry in catalog}
+        if len(programs) > 1:
+            raise ValueError(f"A tree has one program at its root, and the catalog has {sorted(programs)}.")
+
+        description: Dict[str, Dict[str, Any]] = {}
+        entry: Dict[str, Any]
+        for entry in catalog:
+            description.setdefault(str(entry["module"]), {})[str(entry["id"])] = {
+                "name": str(entry["id"]),
+                "description": str(entry["description"]),
+                "arguments": [
+                    {
+                        "flag": "|".join(argument["accepts"]),
+                        "valued": argument["valued"],
+                        "optional": argument["optional"],
+                        "description": argument["description"],
+                        "parameter": argument["parameter"],
+                        "type": argument["type"],
+                    }
+                    for argument in entry["arguments"]
+                ],
+            }
+        root: str = next(iter(programs)) if programs else ""
+        return cls._terminal_tree(root).render_trie(cls._to_simple_trie(description))
 
     def _discover(self) -> Dict[str, List[Type[CliCommandPort]]]:
         discovered: Dict[str, List[Type[CliCommandPort]]] = {}

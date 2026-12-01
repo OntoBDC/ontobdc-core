@@ -88,7 +88,7 @@ class InteractiveTreeCommandResponse(InteractiveCommandResponse):
 
 @dataclass
 class HelpCommandResponse(CommandResponse):
-    content: Dict[str, Dict[str, str]] = field(default_factory=dict)
+    content: Dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass

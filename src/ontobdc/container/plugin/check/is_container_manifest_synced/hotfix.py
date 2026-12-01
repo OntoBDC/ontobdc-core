@@ -31,7 +31,7 @@ def _previous_crate(container_path: Path) -> Dict[str, Any]:
     return crate if isinstance(crate, dict) else {}
 
 
-def _write_crate_manifest(marker_path: Path, container_path: Path, file_ids: List[str]) -> None:
+def _write_crate_manifest(marker_path: Path, container_path: Path, file_ids: List[str], folder_ids: List[str]) -> None:
     files: ContainerFileRepository = ContainerFileRepository(container_path)
     crate: ROCrate = ROCrate(gen_preview=False)
     # What the container knew of its files before is kept: the crate is written again, the history is not lost.
@@ -90,6 +90,10 @@ def _write_crate_manifest(marker_path: Path, container_path: Path, file_ids: Lis
             properties=properties,
         )
 
+    # The folders are documented too, the empty ones among them: a folder is a data entity of its own, a Dataset.
+    for folder_id in folder_ids:
+        crate.add_dataset(source=None, dest_path=folder_id)
+
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", message=r"No source for .*")
         crate.write(marker_path)
@@ -122,8 +126,8 @@ def main(
         return 1
 
     marker_path: Path = StorageBootstrap.ensure_ontobdc_directory(resolved_container_path)
-    file_ids: List[str] = ContainerFileRepository(resolved_container_path).list()
-    _write_crate_manifest(marker_path, resolved_container_path, file_ids)
+    repository: ContainerFileRepository = ContainerFileRepository(resolved_container_path)
+    _write_crate_manifest(marker_path, resolved_container_path, repository.list(), repository.folders())
     return 0
 
 

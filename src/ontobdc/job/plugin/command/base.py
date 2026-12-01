@@ -84,16 +84,16 @@ class JobBaseCommand(CliCommandPort, LoggerAwarePort):
                 root_package=self.ROOT_PACKAGE,
             ).get_all()
         ]
-        command_tree: str = CommandTreeAdapter(
+        adapter: CommandTreeAdapter = CommandTreeAdapter(
             logger=self._logger,
             root_package=self.ROOT_PACKAGE,
             executable=self.EXECUTABLE,
             command_classes=component_commands,
-        ).render()
+        )
 
-        content: Dict[str, str] = {
+        content: Dict[str, Any] = {
             "Usage": f"{self.EXECUTABLE} {self.COMPONENT} [flags/parameters]",
-            "Commands": command_tree,
+            "Commands": adapter.catalog(),
         }
 
         return HelpCommandResponse(

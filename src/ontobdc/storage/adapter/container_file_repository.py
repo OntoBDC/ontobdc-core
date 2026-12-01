@@ -1,7 +1,7 @@
 import hashlib
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from ontobdc.storage.adapter.bootstrap import StoragePathStatHelper, StorageLayoutConstants
 from ontobdc.storage.adapter.crate_file_properties import CrateFileProperties
@@ -83,7 +83,20 @@ class ContainerFileRepository:
         dot (the container's own metadata) or is a dataset of its own, not the ones that are blocked from
         publication, not the surface the container generates.
         """
+        return self._published()[0]
+
+    def folders(self) -> List[str]:
+        """
+        The folders the container publishes, each as a path with a slash at its end, sorted, the empty ones among
+        them: the same the files are looked for in, so not the ones that start with a dot (the container's own
+        metadata) and not the datasets of its own.
+        """
+        return self._published()[1]
+
+    def _published(self) -> Tuple[List[str], List[str]]:
+        """The files and the folders the container publishes, each sorted."""
         files: List[str] = []
+        folders: List[str] = []
         for directory, subdirectories, names in os.walk(self._root, topdown=True):
             directory_path: Path = Path(directory)
             subdirectories[:] = [
@@ -92,13 +105,14 @@ class ContainerFileRepository:
                 and name != StorageLayoutConstants.ONTOBDC_DIRECTORY_NAME
                 and not self._is_dataset(directory_path / name)
             ]
+            folders.extend(f"{(directory_path / name).relative_to(self._root).as_posix()}/" for name in subdirectories)
             for name in names:
                 if ContainerDataPackageSynchronizer.is_file_blocked_from_publication(name):
                     continue
                 relative: str = (directory_path / name).relative_to(self._root).as_posix()
                 if relative.strip() and relative != self.GENERATED_SURFACE_FILE_NAME:
                     files.append(relative)
-        return sorted(set(files))
+        return sorted(set(files)), sorted(set(folders))
 
     def _is_dataset(self, directory: Path) -> bool:
         marker_directory: Path = directory / StorageLayoutConstants.ONTOBDC_DIRECTORY_NAME

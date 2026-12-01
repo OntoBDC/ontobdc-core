@@ -1,0 +1,45 @@
+statechart:
+  name: StandardAlternativeFilesCatalog
+  description: "Statechart for cataloging the alternative files of an OntoBDC container: a state for each conversion of a file into a lighter one or into a thumbnail, which the container keeps in its hidden dataset .__alternative_files__ and describes with triples."
+
+  root state:
+    name: standard_alternative_files_catalog
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before any file was converted."
+          pt-br: "Estado inicial antes de qualquer arquivo ser convertido."
+        transitions:
+          - target: heic_png_converted
+            guard: handler.can_transit_to(to_state = AlternativeFilesCatalogProcessStatePort.HEIC_PNG_CONVERTED)
+            action: handler.perform_state_transition(to_state = AlternativeFilesCatalogProcessStatePort.HEIC_PNG_CONVERTED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AlternativeFilesCatalogProcessStatePort.UNDEFINED, to_state = AlternativeFilesCatalogProcessStatePort.HEIC_PNG_CONVERTED)
+
+      - name: heic_png_converted
+        label:
+          en: "HEIC Converted To PNG"
+          pt-br: "HEIC Convertido Para PNG"
+        description:
+          en: "Each HEIC file of the container has its PNG in the dataset .__alternative_files__, named after the hash of the HEIC, and the triples that say it is an alternative of the HEIC, in the mode view, and how much it weighs."
+          pt-br: "Cada arquivo HEIC do container tem o seu PNG no dataset .__alternative_files__, com o nome do hash do HEIC, e as triplas que dizem que ele é alternativa do HEIC, no modo visualização, e quanto pesa."
+        transitions:
+          - target: heic_thumbnail_converted
+            guard: handler.can_transit_to(to_state = AlternativeFilesCatalogProcessStatePort.HEIC_THUMBNAIL_CONVERTED)
+            action: handler.perform_state_transition(to_state = AlternativeFilesCatalogProcessStatePort.HEIC_THUMBNAIL_CONVERTED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AlternativeFilesCatalogProcessStatePort.HEIC_PNG_CONVERTED, to_state = AlternativeFilesCatalogProcessStatePort.HEIC_THUMBNAIL_CONVERTED)
+
+      - name: heic_thumbnail_converted
+        label:
+          en: "HEIC Converted To Thumbnail"
+          pt-br: "HEIC Convertido Para Miniatura"
+        description:
+          en: "Each HEIC file of the container has its thumbnail in the dataset .__alternative_files__, named after the hash of the HEIC with .thumb, and the triples that say it is an alternative of the HEIC, in the mode thumbnail, and how much it weighs."
+          pt-br: "Cada arquivo HEIC do container tem a sua miniatura no dataset .__alternative_files__, com o nome do hash do HEIC e .thumb, e as triplas que dizem que ela é alternativa do HEIC, no modo miniatura, e quanto pesa."
+        type: final

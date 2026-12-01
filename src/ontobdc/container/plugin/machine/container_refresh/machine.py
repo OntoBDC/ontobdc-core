@@ -44,6 +44,9 @@ from ontobdc.container.plugin.check.is_container_manifest_synced.check import (
 from ontobdc.container.plugin.capability.transformation.container_cleaned import (
     ContainerCleanedCapability,
 )
+from ontobdc.container.plugin.capability.transformation.days_cataloged import (
+    ContainerDaysCatalogedCapability,
+)
 from ontobdc.container.plugin.check.is_container_datapackage_updated.check import (
     evaluate as evaluate_container_datapackage_updated,
 )
@@ -110,6 +113,7 @@ class ContainerRefreshStateEvaluatorAdapter(ContainerRefreshStateEvaluatorPort):
                 cleanup_capability=self._cleanup_capability,
                 events_directory=events_directory,
                 config=RequiredParameter.optional(context, "config"),
+                context=context,
             ):
                 return reached_state
             reached_state = state_enum
@@ -125,6 +129,7 @@ class ContainerRefreshStateEvaluatorAdapter(ContainerRefreshStateEvaluatorPort):
         root_path: Path,
         cleanup_capability: ContainerCleanedCapability,
         events_directory: Path,
+        context: CliContextPort,
         config: Optional[str] = None,
     ) -> bool:
         event_value: str = state_enum.value
@@ -168,6 +173,9 @@ class ContainerRefreshStateEvaluatorAdapter(ContainerRefreshStateEvaluatorPort):
                 )
                 == 0
             )
+
+        if state_name == "days_cataloged":
+            return ContainerDaysCatalogedCapability.is_cataloged(context)
 
         if state_name in {"container_invalid", "undefined"}:
             return False
@@ -411,8 +419,8 @@ class ContainerRefreshStateTransitionHandler(
         return CommandResponse(
             title="Storage Container Updated",
             description=(
-                "The container was cleaned, and its Data Package and "
-                "RO-Crate metadata were updated."
+                "The container was cleaned, its Data Package and "
+                "RO-Crate metadata were updated and the days of its files were cataloged."
             ),
             content={
                 "container_id": str(self._context.get_parameter_value("container_id")),
