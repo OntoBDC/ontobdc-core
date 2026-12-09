@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import ClassVar, List, Optional
+from typing import ClassVar, Dict, List, Optional, Tuple
 from urllib.parse import quote, unquote
 
 from rdflib import Graph, URIRef
@@ -77,13 +77,25 @@ class ContainerDocumentIri:
 
         raise LookupError(f"{file_path} is not inside any container.")
 
+    _IDENTIFIERS: ClassVar[Dict[Tuple[str, int, int], str]] = {}
+
     @classmethod
     def container_id(cls, container_path: Path) -> str:
+        """
+        The identifier of the container. The metadata file is parsed once for as long as it does not change: a
+        listing of the documents of a container asks for it once for each document.
+        """
+        metadata_file: Path = StorageBootstrap.get_container_storage_file_path(container_path)
+        stat = metadata_file.stat()
+        key: Tuple[str, int, int] = (str(metadata_file), stat.st_mtime_ns, stat.st_size)
+        if key not in cls._IDENTIFIERS:
+            cls._IDENTIFIERS[key] = cls._read_container_id(container_path, metadata_file)
+        return cls._IDENTIFIERS[key]
+
+    @classmethod
+    def _read_container_id(cls, container_path: Path, metadata_file: Path) -> str:
         graph: Graph = Graph()
-        graph.parse(
-            str(StorageBootstrap.get_container_storage_file_path(container_path)),
-            format="turtle",
-        )
+        graph.parse(str(metadata_file), format="turtle")
         subjects: List[URIRef] = [
             subject
             for subject in graph.subjects(RDF.type, OBDC.DataContainer)

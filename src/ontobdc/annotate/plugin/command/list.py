@@ -13,6 +13,9 @@ from ontobdc.container.adapter.entity_geometry import EntityGeometries
 from ontobdc.container.domain.port.entity import EntityRepositoryPort
 from ontobdc.container.plugin.machine.entity_write.machine import EntityWriteRequest
 from ontobdc.annotate.adapter.types import AnnotationTypes
+from ontobdc.annotate.plugin.capability.transformation.annotation_type_identified import (
+    AnnotationTypeIdentifiedCapability,
+)
 from ontobdc.annotate.domain.model.annotate import Annotation
 
 
@@ -44,12 +47,29 @@ class AnnotationListCommand(CliCommandPort):
                 "type": "str",
             },
             {
+                "accepts": ["--type"],
+                "valued": True,
+                "parameter": "annotation_type",
+                "description": (
+                    "List only the annotations of this annotation type: its "
+                    "IRI, or a label or identifier in any language."
+                ),
+                "type": "str",
+            },
+            {
+                "accepts": ["--open"],
+                "description": (
+                    "List only the annotations that are not completed."
+                ),
+                "type": "bool",
+            },
+            {
                 "accepts": ["--list"],
                 "description": (
                     "List the annotations of the container, grouped by the "
                     "annotation types the ontology declares."
                 ),
-                "usage": "ontobdc annotation --list [--container <id>]",
+                "usage": "ontobdc annotate --list [--type <annotation type>] [--open] [--container <id>]",
             },
         ],
     )
@@ -57,6 +77,9 @@ class AnnotationListCommand(CliCommandPort):
     COMPONENT: ClassVar[str] = "annotate"
     LIST_FLAG: ClassVar[str] = "--list"
     CONTAINER_FLAG: ClassVar[str] = "--container"
+    TYPE_FLAG: ClassVar[str] = "--type"
+    OPEN_FLAG: ClassVar[str] = "--open"
+    TYPE_KEY: ClassVar[str] = "annotation_type"
     CONTAINER_KEY: ClassVar[str] = "container_path"
     ITEM_FIELDS: ClassVar[List[str]] = [
         "global_id",
@@ -65,7 +88,6 @@ class AnnotationListCommand(CliCommandPort):
         "author",
         "created_at",
         "completed_at",
-        "entity",
     ]
 
     @staticmethod
@@ -96,8 +118,15 @@ class AnnotationListCommand(CliCommandPort):
             RequiredParameter.of(context, self.CONTAINER_KEY)
         ).expanduser().resolve()
 
+        only_open: bool = self.OPEN_FLAG in self._request.command_args
+        wanted: Optional[str] = None
+        if self.TYPE_FLAG in self._request.command_args:
+            wanted = AnnotationTypeIdentifiedCapability.identifier_of(
+                AnnotationTypeIdentifiedCapability.annotation_type_iri(context)
+            )
+
         by_type: Dict[str, List[Dict[str, str]]] = self._annotations_by_type(
-            repository, container_path
+            repository, container_path, only_open
         )
         groups: List[Dict[str, Any]] = [
             {
@@ -107,6 +136,7 @@ class AnnotationListCommand(CliCommandPort):
                 "annotations": by_type.get(declared["identifier"], []),
             }
             for declared in AnnotationTypes.all()
+            if wanted is None or declared["identifier"] == wanted
         ]
         count: int = sum(len(group["annotations"]) for group in groups)
         return CommandResponse(
@@ -119,6 +149,7 @@ class AnnotationListCommand(CliCommandPort):
         self,
         repository: EntityRepositoryPort,
         container_path: Path,
+        only_open: bool,
     ) -> Dict[str, List[Dict[str, str]]]:
         dataset_path: Optional[Path] = EntityDatasets.first(
             container_path, Annotation.ENTITY_IRI
@@ -129,6 +160,8 @@ class AnnotationListCommand(CliCommandPort):
         by_type: Dict[str, List[Dict[str, str]]] = {}
         row: Dict[str, str]
         for row in repository.rows(dataset_path).values():
+            if only_open and row.get("completed_at", "").strip():
+                continue
             by_type.setdefault(row.get("annotation_type", ""), []).append(
                 self._item(row, container_path, dataset_path)
             )
@@ -168,21 +201,32 @@ class AnnotationListCommand(CliCommandPort):
     @staticmethod
     def _matches(scoped_args: List[str]) -> bool:
         """
-        Report whether these scoped args are --list, optionally followed by
-        --container and its value.
+        Report whether these scoped args are --list, with, in any order,
+        an optional --container <id>, an optional --type <annotation type>
+        and the optional switch --open.
         """
-        if scoped_args == [AnnotationListCommand.LIST_FLAG]:
-            return True
+        if AnnotationListCommand.LIST_FLAG not in scoped_args:
+            return False
 
-        return (
-            len(scoped_args) == 3
-            and AnnotationListCommand.LIST_FLAG in scoped_args
-            and AnnotationListCommand.CONTAINER_FLAG in scoped_args
-            and AnnotationListCommand._value_after(
-                scoped_args, AnnotationListCommand.CONTAINER_FLAG
-            )
-            not in (None, AnnotationListCommand.LIST_FLAG)
-        )
+        remaining: List[str] = list(scoped_args)
+        remaining.remove(AnnotationListCommand.LIST_FLAG)
+        seen: List[str] = []
+        while remaining:
+            flag: str = remaining[0]
+            if flag == AnnotationListCommand.OPEN_FLAG:
+                if flag in seen:
+                    return False
+                seen.append(flag)
+                del remaining[:1]
+                continue
+            if flag not in (AnnotationListCommand.CONTAINER_FLAG, AnnotationListCommand.TYPE_FLAG) or flag in seen:
+                return False
+            if AnnotationListCommand._value_after(remaining, flag) is None:
+                return False
+            seen.append(flag)
+            del remaining[:2]
+
+        return True
 
     @staticmethod
     def _value_after(args: List[str], flag: str) -> Optional[str]:

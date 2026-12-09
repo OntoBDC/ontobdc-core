@@ -21,24 +21,34 @@ for organizing documents + linksets, OWL/RDF/SKOS for semantics,
 ## 3-minute Quickstart
 
 ```bash
-# 1. Install the package (editable, for development)
+# 1. Install the package
 pip install ontobdc
 
 # 2. Create a workspace (the "root" where everything is indexed)
 mkdir -p ~/my-workspace && cd ~/my-workspace
 ontobdc init
 
-# 3. Create a generic container
-ontobdc storage --create ~/my-workspace/first-container
+# 3. Turn a folder into a container
+mkdir first-container && cd first-container
+ontobdc container --create .
 
-# 4. Drop files into the container (PDFs, images, spreadsheets, ...)
-#    then refresh its semantic facades:
-cd ~/my-workspace/first-container
-ontobdc storage --container-id "$(cat .__ontobdc__/container_id 2>/dev/null || echo resolve-by-path)" --update
+# 4. Drop files into it (PDFs, images, spreadsheets, ...), then refresh
+ontobdc container --refresh
 
-# 5. Generate a static HTML Surface and open it in the default browser
-ontobdc view
+# 5. Look at it, measure it, check it
+ontobdc container --inspect
+ontobdc container --usage
+ontobdc container --health
+
+# 6. Create and list entities (tasks, annotations, ...)
+ontobdc container --entity Task --create 'title=Review the plans'
+ontobdc container --entity Task --list
 ```
+
+Add `--json` to any command for machine-readable output. The complete command
+list is in the
+[command catalog](https://github.com/OntoBDC/ontobdc-doc), and the full
+documentation at the OntoBDC site.
 
 ---
 
@@ -81,17 +91,21 @@ OntoBDC's **persistence subsystem**. Responsible for:
 - generating and maintaining "dataset facades": indexed, ready-to-consume
   semantic caches of each dataset inside a container.
 
-Corresponding CLI commands: `ontobdc storage --help`.
+Corresponding CLI commands: `ontobdc storage --help` (the workspace) and
+`ontobdc container --help` (each container).
 
 ### 3. Container
 
 A container is **any self-describing data folder** OntoBDC recognizes.
-Formally it satisfies the ICDD ISO 21597 contract:
+Your files stay where they are. The container adds a hidden `.__ontobdc__/`
+folder next to them with:
 
-- It has a `payload_documents/` (or equivalent) folder with the raw files.
-- It has a `.__ontobdc__/linkset/` folder containing `.ttl` files of
-  `ls:DirectedBinaryLink` (semantic bindings between documents).
-- It has manifests and metadata inside `.__ontobdc__/`.
+- `container.ttl`: the container's identity and description, in RDF;
+- `datapackage.json` and `ro-crate-metadata.json`: the Data Package and the
+  RO-Crate of the files it holds;
+- `etl/`: the records of what was done to it;
+- one `.__ontobdc__/` per dataset, with its `dataset.ttl` and its payload
+  (`document`, `linkset` and `triple`), following the ICDD ISO 21597 contract.
 
 A container is identified by a stable UUID (`container_id`) and a filesystem
 location. You can have as many containers as you want registered in a single
@@ -388,18 +402,22 @@ Running `ontobdc view` inside a container the runtime:
 Complete user-centric reference with detailed descriptions, guards, response
 shapes and examples is cataloged in
 [`docs/2026-08-14-cli-command-reference.md`](docs/2026-08-14-cli-command-reference.md)
-(14 commands across 5 logical components).
+(written before several commands were added; the catalog in the site is generated from the installed CLI).
 
 | Intent | Command |
 |---|---|
 | Initialize workspace | `ontobdc init` |
 | Check installed version | `ontobdc --version` \| `-v` |
-| Create generic container | `ontobdc storage --create <path>` |
-| List registered containers | `ontobdc storage --list` |
-| Attach external container | `ontobdc storage --container-path <path> --attach` |
-| Re-process container (refresh facades) | `ontobdc storage --container-id <id> --update` |
-| Create dataset inside a container | `ontobdc storage --container-id <id> --dataset <name> --create` |
-| Deregister a container from the index | `ontobdc storage --delete <container-id>` |
+| Create a container in the current folder | `ontobdc container --create .` |
+| List registered containers | `ontobdc container --list` |
+| Refresh a container from its files | `ontobdc container --refresh` |
+| Inspect a container | `ontobdc container --inspect` |
+| Space used, in total and by file type | `ontobdc container --usage` |
+| Run the verifications of a container | `ontobdc container --health` |
+| Attach an existing container | `ontobdc container --container-path <path> --attach` |
+| Create an entity | `ontobdc container --entity <type> --create 'field=value'` |
+| List, update or delete entities | `ontobdc container --entity <type> --list`, `--entity <GlobalId> --update '…'`, `--entity <GlobalId> --delete` |
+| Deregister a container from the index | `ontobdc container --delete <container-id>` |
 | Analyze / guess entity types inside a file | `ontobdc context --analyse <filepath>` |
 | Browse the full entity catalog | `ontobdc context --entity --all` |
 | List instances of one entity type | `ontobdc context --container-id <id> --entity <URI>` |

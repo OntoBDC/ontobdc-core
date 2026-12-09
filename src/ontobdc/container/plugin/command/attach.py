@@ -66,6 +66,18 @@ class ContainerAttachCommand(CliCommandPort, LoggerAwarePort):
                 "type": "Path",
             },
             {
+                "accepts": ["--config"],
+                "valued": True,
+                "parameter": "config",
+                "description": (
+                    "The config of the application, as text (YAML or JSON), "
+                    "whose constraints the refresh run by the attach "
+                    "replicates into the config of the container. When "
+                    "omitted, the config of the container is left as it is."
+                ),
+                "type": "str",
+            },
+            {
                 "accepts": ["--attach"],
                 "description": (
                     "Validate container metadata, register the container "
@@ -82,6 +94,7 @@ class ContainerAttachCommand(CliCommandPort, LoggerAwarePort):
         "--container-path",
         "--container",
     )
+    CONFIG_FLAG: ClassVar[str] = "--config"
     COMPONENT: ClassVar[str] = "container"
 
     @staticmethod
@@ -97,8 +110,7 @@ class ContainerAttachCommand(CliCommandPort, LoggerAwarePort):
             return True
 
         attach_seen: bool = False
-        path_flag_seen: bool = False
-        path_value_seen: bool = False
+        seen_valued: List[str] = []
         idx: int = 0
         total: int = len(rest)
         while idx < total:
@@ -109,29 +121,26 @@ class ContainerAttachCommand(CliCommandPort, LoggerAwarePort):
                 attach_seen = True
                 idx += 1
                 continue
-            if token in ContainerAttachCommand.CONTAINER_PATH_FLAGS:
-                if path_flag_seen:
+            if (
+                token in ContainerAttachCommand.CONTAINER_PATH_FLAGS
+                or token == ContainerAttachCommand.CONFIG_FLAG
+            ):
+                group: str = (
+                    ContainerAttachCommand.CONFIG_FLAG
+                    if token == ContainerAttachCommand.CONFIG_FLAG
+                    else ContainerAttachCommand.CONTAINER_PATH_FLAGS[0]
+                )
+                if group in seen_valued or idx + 1 >= total:
                     return False
-                if idx + 1 >= total:
+                value: str = str(rest[idx + 1]).strip()
+                if not value or (group != ContainerAttachCommand.CONFIG_FLAG and value.startswith("--")):
                     return False
-                next_token: str = str(rest[idx + 1]).strip()
-                if not next_token or next_token.startswith("--"):
-                    return False
-                path_flag_seen = True
-                path_value_seen = True
+                seen_valued.append(group)
                 idx += 2
                 continue
             return False
 
-        if not attach_seen:
-            return False
-        expected_tokens: int = 0
-        expected_tokens += 1 if attach_seen else 0
-        expected_tokens += 1 if path_flag_seen else 0
-        expected_tokens += 1 if path_value_seen else 0
-        if expected_tokens != total:
-            return False
-        return True
+        return attach_seen
 
     def __init__(self, request: CliCommandRequest) -> None:
         self._request: CliCommandRequest = request
@@ -162,6 +171,11 @@ class ContainerAttachCommand(CliCommandPort, LoggerAwarePort):
                     return False
                 attach_flag_seen = True
                 idx += 1
+                continue
+            if token == self.CONFIG_FLAG:
+                if idx + 1 >= total or not str(command_args[idx + 1]).strip():
+                    return False
+                idx += 2
                 continue
             if token in self.CONTAINER_PATH_FLAGS:
                 if idx + 1 >= total:
