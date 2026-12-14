@@ -11,7 +11,7 @@ from ontobdc.context.plugin.capability.transformation.entity_uri_resolved import
     EntityUriResolvedCapability,
 )
 from ontobdc.container.adapter.entity_creation import EntityCreation
-from ontobdc.container.adapter.entity_facade import EntityFacadeLocator
+from ontobdc.container.adapter.entity_facade_search import EntityFacadeSearch
 from ontobdc.container.adapter.entity_store import ContainerEntityStore
 from ontobdc.container.domain.model.entity_facade import EntityFacade
 from ontobdc.container.domain.port.entity import EntityRepositoryPort
@@ -119,7 +119,7 @@ class ContainerEntityCreateCommand(CliCommandPort):
             RequiredParameter.of(context, self.SOURCE_KEY)
         )
 
-        facade: EntityFacade = EntityFacadeLocator.of(entity_iri)
+        facade: EntityFacade = EntityFacadeSearch.locate(container_path, entity_iri, context.root_path).facade
         record: Dict[str, Any] = EntityCreation.record(facade, given)
         global_id: str = str(record.get(EntityCreation.IDENTIFIER_FIELD, "")).strip()
         if not global_id:
@@ -136,6 +136,7 @@ class ContainerEntityCreateCommand(CliCommandPort):
             EntityWriteRequest.RECORDS_KEY,
             EntityWriteRequest.SOURCE_DOCUMENTS_KEY,
             EntityWriteRequest.DATASET_PATH_KEY,
+            EntityWriteRequest.FACADE_KEY,
         ]
         context.set_parameter_value(EntityWriteRequest.CONTAINER_PATH_KEY, str(container_path))
         context.set_parameter_value(EntityWriteRequest.ENTITY_IRI_KEY, entity_iri)

@@ -12,14 +12,28 @@ statechart:
           en: "Undefined"
           pt-br: "Indefinido"
         description:
-          en: "Initial state before the container has a dataset of the entity."
-          pt-br: "Estado inicial antes de o container ter um dataset da entidade."
+          en: "Initial state before the facade of the entity is located."
+          pt-br: "Estado inicial antes de a facade da entidade ser localizada."
+        transitions:
+          - target: facade_located
+            guard: handler.can_transit_to(to_state = EntityWriteProcessStatePort.FACADE_LOCATED)
+            action: handler.perform_state_transition(to_state = EntityWriteProcessStatePort.FACADE_LOCATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = EntityWriteProcessStatePort.UNDEFINED, to_state = EntityWriteProcessStatePort.FACADE_LOCATED)
+
+      - name: facade_located
+        label:
+          en: "Facade Located"
+          pt-br: "Facade Localizada"
+        description:
+          en: "The facade of the entity is located, in the ontologies of BrasidataCenter or in the ones the datasets keep."
+          pt-br: "A facade da entidade esta localizada, nas ontologias do BrasidataCenter ou nas que os datasets guardam."
         transitions:
           - target: dataset_found
             guard: handler.can_transit_to(to_state = EntityWriteProcessStatePort.DATASET_FOUND)
             action: handler.perform_state_transition(to_state = EntityWriteProcessStatePort.DATASET_FOUND)
             contract:
-              - after: handler.validate_state_transition(from_state = EntityWriteProcessStatePort.UNDEFINED, to_state = EntityWriteProcessStatePort.DATASET_FOUND)
+              - after: handler.validate_state_transition(from_state = EntityWriteProcessStatePort.FACADE_LOCATED, to_state = EntityWriteProcessStatePort.DATASET_FOUND)
 
       - name: dataset_found
         label:

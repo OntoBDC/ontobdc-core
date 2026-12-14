@@ -1,5 +1,6 @@
+import shutil
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from ontobdc.cli.domain.port.context import CliContextPort
 from ontobdc.shared.adapter.capability import TransactionCapability
@@ -49,7 +50,7 @@ class DatasetFoundCapability(TransactionCapability):
         """
         container_path: Path = EntityWriteRequest.container_path(context)
         entity_iri: str = EntityWriteRequest.entity_iri(context)
-        facade: EntityFacade = EntityFacadeLocator.of(entity_iri)
+        facade: EntityFacade = EntityWriteRequest.facade(context)
 
         dataset_title: str = RequiredParameter.optional(context, EntityWriteRequest.DATASET_TITLE_KEY) or facade.name
         dataset_path: Path = container_path / TitleSlug.of(dataset_title)
@@ -65,6 +66,14 @@ class DatasetFoundCapability(TransactionCapability):
             raise RuntimeError(
                 f"Failed to make the structure of the dataset at {dataset_path}."
             )
+
+        # An entity of an addon is described by the ontology its dataset keeps: the dataset made for it keeps the one
+        # that published its facade.
+        ontology: Optional[Path] = EntityWriteRequest.ontology_file(context)
+        if ontology is not None:
+            resource: Path = dataset_path / EntityFacadeLocator.DATASET_ONTOLOGY
+            resource.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ontology, resource / ontology.name)
 
         return {
             "resulting_state": EntityWriteProcessState.DATASET_FOUND,

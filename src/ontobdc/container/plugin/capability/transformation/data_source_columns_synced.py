@@ -6,7 +6,6 @@ from ontobdc.shared.adapter.capability import TransactionCapability
 from ontobdc.shared.domain.model.capability import CapabilityMetadata
 from ontobdc.container.plugin.machine.entity_write.machine import EntityWriteRequest
 from ontobdc.container.plugin.machine.entity_write.state import EntityWriteProcessState
-from ontobdc.container.adapter.entity_facade import EntityFacadeLocator
 from ontobdc.container.domain.model.entity_facade import EntityFacade
 from ontobdc.container.domain.port.entity import EntityRepositoryPort
 
@@ -37,9 +36,7 @@ class DataSourceColumnsSyncedCapability(TransactionCapability):
     def execute(self, context: CliContextPort) -> Dict[str, Any]:
         repository: EntityRepositoryPort = EntityWriteRequest.repository(context)
         dataset_path: Path = EntityWriteRequest.dataset_path(context)
-        facade: EntityFacade = EntityFacadeLocator.of(
-            EntityWriteRequest.entity_iri(context)
-        )
+        facade: EntityFacade = EntityWriteRequest.facade(context)
 
         present: List[str] = repository.columns(dataset_path)
         missing: List[str] = [

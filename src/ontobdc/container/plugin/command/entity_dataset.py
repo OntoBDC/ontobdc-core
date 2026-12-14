@@ -9,6 +9,9 @@ from ontobdc.container.adapter.entity_dataset import EntityDatasets
 from ontobdc.container.plugin.capability.transformation.dataset_found import (
     DatasetFoundCapability,
 )
+from ontobdc.container.plugin.capability.transformation.facade_located import (
+    FacadeLocatedCapability,
+)
 from ontobdc.container.plugin.machine.entity_write.machine import EntityWriteRequest
 from ontobdc.context.plugin.capability.transformation.entity_uri_resolved import (
     EntityUriResolvedCapability,
@@ -102,11 +105,13 @@ class ContainerEntityDatasetCommand(CliCommandPort):
                 EntityWriteRequest.CONTAINER_PATH_KEY,
                 EntityWriteRequest.ENTITY_IRI_KEY,
                 EntityWriteRequest.DATASET_PATH_KEY,
+                EntityWriteRequest.FACADE_KEY,
                 "dataset_title",
             ]
             context.set_parameter_value(EntityWriteRequest.CONTAINER_PATH_KEY, str(container_path))
             context.set_parameter_value(EntityWriteRequest.ENTITY_IRI_KEY, entity_iri)
             try:
+                FacadeLocatedCapability().execute(context)
                 made: Any = DatasetFoundCapability().execute(context)
                 dataset_path = Path(made["dataset_path"])
             finally:

@@ -215,6 +215,7 @@ class DaysCatalogedCapability(TransactionCapability):
             EntityWriteRequest.RECORDS_KEY,
             EntityWriteRequest.SOURCE_DOCUMENTS_KEY,
             EntityWriteRequest.DATASET_PATH_KEY,
+            EntityWriteRequest.FACADE_KEY,
         ]
         context.set_parameter_value(EntityWriteRequest.ENTITY_IRI_KEY, day_iri)
         context.set_parameter_value(EntityWriteRequest.RECORDS_KEY, records)

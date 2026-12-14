@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 from ontobdc.cli.domain.port.context import CliContextPort
 from ontobdc.container.adapter.entity_dataset import EntityDatasets
 from ontobdc.container.plugin.capability.transformation.dataset_found import DatasetFoundCapability
+from ontobdc.container.plugin.capability.transformation.facade_located import FacadeLocatedCapability
 from ontobdc.container.plugin.machine.entity_write.machine import EntityWriteRequest
 from ontobdc.job.adapter.job_store import JobStore
 from ontobdc.job.plugin.machine.job_create.machine import JobCreateRequest
@@ -52,10 +53,12 @@ class JobDatasetReadyCapability(TransactionCapability):
             keys: List[str] = [
                 EntityWriteRequest.ENTITY_IRI_KEY,
                 EntityWriteRequest.DATASET_PATH_KEY,
+                EntityWriteRequest.FACADE_KEY,
                 "dataset_title",
             ]
             context.set_parameter_value(EntityWriteRequest.ENTITY_IRI_KEY, JobStore.ENTITY_IRI)
             try:
+                FacadeLocatedCapability().execute(context)
                 dataset_path = Path(DatasetFoundCapability().execute(context)["dataset_path"])
             finally:
                 key: str

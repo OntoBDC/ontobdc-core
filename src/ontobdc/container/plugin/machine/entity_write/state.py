@@ -10,6 +10,7 @@ class EntityWriteProcessState(EntityWriteProcessStatePort):
     """
 
     UNDEFINED = "__undefined__"
+    FACADE_LOCATED = "__facade_located__"
     DATASET_FOUND = "__dataset_found__"
     DATA_SOURCE_AVAILABLE = "__data_source_available__"
     DATA_SOURCE_COLUMNS_SYNCED = "__data_source_columns_synced__"
@@ -20,6 +21,7 @@ class EntityWriteProcessState(EntityWriteProcessStatePort):
         labels = {
             "en": {
                 self.UNDEFINED: "Undefined",
+                self.FACADE_LOCATED: "Facade Located",
                 self.DATASET_FOUND: "Dataset Found",
                 self.DATA_SOURCE_AVAILABLE: "Data Source Available",
                 self.DATA_SOURCE_COLUMNS_SYNCED: "Data Source Columns Synced",
@@ -28,6 +30,7 @@ class EntityWriteProcessState(EntityWriteProcessStatePort):
             },
             "pt-br": {
                 self.UNDEFINED: "Indefinido",
+                self.FACADE_LOCATED: "Facade Localizada",
                 self.DATASET_FOUND: "Dataset Encontrado",
                 self.DATA_SOURCE_AVAILABLE: "Fonte de Dados Disponivel",
                 self.DATA_SOURCE_COLUMNS_SYNCED: "Colunas da Fonte de Dados Sincronizadas",
@@ -40,7 +43,8 @@ class EntityWriteProcessState(EntityWriteProcessStatePort):
     def description(self, lang: str = "en") -> str:
         descriptions = {
             "en": {
-                self.UNDEFINED: "Initial state before the container has a dataset of the entity.",
+                self.UNDEFINED: "Initial state before the facade of the entity is located.",
+                self.FACADE_LOCATED: "The facade of the entity is located, in the ontologies of BrasidataCenter or in the ones the datasets keep.",
                 self.DATASET_FOUND: "The container has a dataset that holds the entity.",
                 self.DATA_SOURCE_AVAILABLE: "The dataset has the data source of the entity.",
                 self.DATA_SOURCE_COLUMNS_SYNCED: "The data source has a column for every field of the entity facade.",
@@ -48,7 +52,8 @@ class EntityWriteProcessState(EntityWriteProcessStatePort):
                 self.ENTITY_DOCUMENTS_LINKED: "The dataset linkset ties the data source to the documents the entities were made on.",
             },
             "pt-br": {
-                self.UNDEFINED: "Estado inicial antes de o container ter um dataset da entidade.",
+                self.UNDEFINED: "Estado inicial antes de a facade da entidade ser localizada.",
+                self.FACADE_LOCATED: "A facade da entidade esta localizada, nas ontologias do BrasidataCenter ou nas que os datasets guardam.",
                 self.DATASET_FOUND: "O container tem um dataset que contem a entidade.",
                 self.DATA_SOURCE_AVAILABLE: "O dataset tem a fonte de dados da entidade.",
                 self.DATA_SOURCE_COLUMNS_SYNCED: "A fonte de dados tem uma coluna para cada campo da facade da entidade.",

@@ -19,14 +19,15 @@ class DatasetOntologies:
     """
 
     @classmethod
-    def containers(cls, current: Optional[Path]) -> List[Path]:
+    def containers(cls, current: Optional[Path], root_path: Optional[str] = None) -> List[Path]:
         """
         The containers whose datasets are searched: the one a command runs in, when it runs in one, and every container
         the storage registers. What a dataset keeps of an entity is the same wherever the command runs, and the root
-        a command runs in is not always the container that has the dataset.
+        a command runs in is not always the container that has the dataset. The storage is the one of ``root_path`` when
+        it is given, else the configured one.
         """
         found: List[Path] = [] if current is None else [current.expanduser().resolve()]
-        storage_graph: LoadedStorageGraph = LoadedStorageGraph(StorageFileLocator.resolve())
+        storage_graph: LoadedStorageGraph = LoadedStorageGraph(StorageFileLocator.resolve(root_path))
         container_config_dir: str
         for _, container_config_dir, _ in storage_graph.containers:
             container: Path = Path(container_config_dir).expanduser().parent.resolve()
@@ -35,12 +36,16 @@ class DatasetOntologies:
 
         return found
 
+    CONTAINER_ONTOLOGY: Path = Path(".__ontobdc__") / "ontology" / "resource"
+
     @classmethod
     def files(cls, container_paths: List[Path]) -> List[Path]:
-        """Each ontology file kept in a registered dataset of the containers."""
+        """Each ontology file the containers keep in their own ``.__ontobdc__/ontology/resource``, and each one kept in a registered dataset of them."""
         files: List[Path] = []
         container_path: Path
         for container_path in container_paths:
+            container_resource: Path = container_path / cls.CONTAINER_ONTOLOGY
+            files.extend(sorted(container_resource.glob("*.ttl")) if container_resource.is_dir() else [])
             dataset_path: Path
             for dataset_path in RegisteredDatasets.of(container_path):
                 resource: Path = dataset_path / EntityFacadeLocator.DATASET_ONTOLOGY

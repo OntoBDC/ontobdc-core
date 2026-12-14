@@ -66,14 +66,18 @@ class ContainerIdStrategy(
                 match = self._find_by_id(explicit_id, registered)
             if match is not None:
                 self._bind(context, *match)
+            elif explicit_id is not None:
+                self._unresolved(context, f"No registered container has the id {explicit_id!r}.")
             return context
 
         if "--container-path" in raw_args:
             match = None
             if explicit_path is not None:
-                match = self._find_by_path(explicit_path, registered)
+                match = self._find_by_path(explicit_path, registered) or self._find_on_disk(explicit_path)
             if match is not None:
                 self._bind(context, *match)
+            elif explicit_path is not None:
+                self._unresolved(context, self._no_container_at(explicit_path))
             return context
 
         if "--container" in raw_args:
@@ -82,8 +86,12 @@ class ContainerIdStrategy(
                 match = self._find_by_id(generic_selector, registered)
                 if match is None:
                     match = self._find_by_path(generic_selector, registered)
+                if match is None:
+                    match = self._find_on_disk(generic_selector)
             if match is not None:
                 self._bind(context, *match)
+            elif generic_selector is not None:
+                self._unresolved(context, self._no_container_at(generic_selector))
             return context
 
         match = self._resolve_container_for_current_directory(
@@ -302,6 +310,28 @@ class ContainerIdStrategy(
         """Drop a stale container_id/container_path rather than leaving an unmatched explicit selector silently falling back to whatever was previously resolved."""
         context.delete_parameter("container_id")
         context.delete_parameter("container_path")
+        context.delete_parameter("container_path_unresolved")
+
+    @staticmethod
+    def _unresolved(context: CliContextPort, reason: str) -> None:
+        """Say why the container the person named was not found, for whoever asks for the container path and gets none."""
+        context.set_parameter_value("container_path_unresolved", reason)
+
+    @staticmethod
+    def _no_container_at(selector: str) -> str:
+        return (
+            f"No container matches {selector!r}: it is not the id or the path of a registered container, "
+            f"and it is not a folder of a container (one with .__ontobdc__/container.ttl)."
+        )
+
+    @classmethod
+    def _find_on_disk(cls, selector: str) -> Optional[Tuple[str, Path]]:
+        """The container that holds the folder the selector names, when the folder exists and a container is on disk there, registered or not."""
+        folder: Path = Path(selector).expanduser()
+        if not folder.is_dir():
+            return None
+
+        return cls._find_from_current_container_from_root(folder)
 
     @classmethod
     def _infer_container_id_from_current_path(cls) -> Optional[str]:

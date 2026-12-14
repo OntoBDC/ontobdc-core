@@ -216,6 +216,8 @@ class CommandTreeAdapter:
     :class:`TerminalTreeAdapter` so rendering concerns stay reusable.
     """
 
+    #: The module whose commands are the flags of the program itself, and not a command typed after it.
+    ROOT_MODULE: ClassVar[str] = "cli"
     NO_EXCLUDED_COMMAND_IDS: ClassVar[Tuple[str, ...]] = ()
     NO_EXECUTABLE_ALIASES: ClassVar[Tuple[str, ...]] = ()
     NO_COMMAND_CLASSES: ClassVar[Tuple[Tuple[str, Type[CliCommandPort]], ...]] = ()
@@ -339,7 +341,10 @@ class CommandTreeAdapter:
             for command_class in commands:
                 metadata: CliCommandMetadata = command_class.METADATA
                 command_forms: List[str] = []
-                command_forms.append(metadata.id)
+                # What is typed after the program is the module (``ontobdc container --inspect``), and not the id of the command;
+                # the commands of the ``cli`` module are the flags of the program itself (``ontobdc --help``).
+                if module != self.ROOT_MODULE:
+                    command_forms.append(module)
                 arguments: List[Dict[str, Any]] = list(metadata.arguments)
                 for argument_definition in arguments:
                     accepts: List[str] = list(argument_definition["accepts"])

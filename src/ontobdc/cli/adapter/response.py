@@ -270,7 +270,8 @@ class HelpCommandResponseWidgetAdapter(BaseResponseWidgetAdapter):
         key: Any
         value: Any
         for key, value in items:
-            if key == "Commands":
+            # The help of a module has the catalog of its commands (a list), drawn as a tree; the help of the program has a description for each module (a dict), which is drawn as any other section.
+            if key == "Commands" and isinstance(value, list):
                 if plain_pairs:
                     widgets.append(KeyValueWidget(pairs=plain_pairs))
                     plain_pairs = []

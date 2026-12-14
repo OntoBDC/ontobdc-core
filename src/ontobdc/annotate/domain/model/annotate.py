@@ -152,6 +152,7 @@ class Annotation(BaseModel):
             EntityWriteRequest.RECORDS_KEY,
             EntityWriteRequest.SOURCE_DOCUMENTS_KEY,
             EntityWriteRequest.DATASET_PATH_KEY,
+            EntityWriteRequest.FACADE_KEY,
         ]
         context.set_parameter_value(EntityWriteRequest.CONTAINER_PATH_KEY, container_path)
         context.set_parameter_value(EntityWriteRequest.ENTITY_IRI_KEY, cls.ENTITY_IRI)

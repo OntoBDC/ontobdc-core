@@ -25,7 +25,7 @@ class EntityWriteStatechart:
         states_by_name: Dict[str, Dict[str, Any]] = {
             state["name"]: state for state in root_state["states"]
         }
-        current_name: str = EntityWriteProcessState.DATASET_FOUND.value.strip("_")
+        current_name: str = EntityWriteProcessState.FACADE_LOCATED.value.strip("_")
         sequence: List[str] = [current_name]
         while "transitions" in states_by_name[current_name]:
             transitions: Any = states_by_name[current_name]["transitions"]

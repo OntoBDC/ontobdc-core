@@ -18,7 +18,7 @@ from ontobdc.shared.adapter.capability import CapabilityExecutor
 from ontobdc.cli.domain.response.command import CommandResponse
 from ontobdc.shared.domain.port.capability import CapabilityPort
 from ontobdc.container.adapter.entity_dataset import EntityDatasets
-from ontobdc.container.adapter.entity_facade import EntityFacadeLocator
+from ontobdc.container.adapter.entity_facade_search import LocatedFacade
 from ontobdc.container.adapter.entity_linkset import EntityLinkset
 from ontobdc.container.domain.exception.entity import EntityRepositoryNotInjectedError
 from ontobdc.container.domain.model.entity_facade import EntityFacade
@@ -56,6 +56,42 @@ class EntityWriteRequest:
     TARGET_DATASET_KEY: str = "entity_target_dataset"
     # The title of the dataset created for the entities, when it is not the name of their facade.
     DATASET_TITLE_KEY: str = "entity_dataset_title"
+    # The facade of the entity, which the process leaves once it is located.
+    FACADE_KEY: str = "entity_facade"
+
+    @classmethod
+    def has_facade(cls, context: CliContextPort) -> bool:
+        """Whether the context carries the facade of the entity being written."""
+        located: Any = context.get_parameter_value(cls.FACADE_KEY)
+        return isinstance(located, LocatedFacade) and located.facade.entity_iri == cls.entity_iri(context)
+
+    @classmethod
+    def facade(cls, context: CliContextPort) -> EntityFacade:
+        """
+        Raises:
+            LookupError: the facade of the entity is not located yet.
+        """
+        if not cls.has_facade(context):
+            raise LookupError(
+                f"The facade of <{cls.entity_iri(context)}> is not located: the context carries none for it "
+                f"under '{cls.FACADE_KEY}'."
+            )
+
+        located: LocatedFacade = context.get_parameter_value(cls.FACADE_KEY)
+        return located.facade
+
+    @classmethod
+    def ontology_file(cls, context: CliContextPort) -> Optional[Path]:
+        """
+        The file of the ontology a dataset keeps that publishes the facade, none when the facade is one of the
+        ontologies BrasidataCenter ships.
+
+        Raises:
+            LookupError: the facade of the entity is not located yet.
+        """
+        cls.facade(context)
+        located: LocatedFacade = context.get_parameter_value(cls.FACADE_KEY)
+        return located.ontology
 
     @classmethod
     def repository(cls, context: CliContextPort) -> EntityRepositoryPort:
@@ -173,6 +209,8 @@ class EntityWriteStateEvaluatorAdapter(EntityWriteStateEvaluatorPort):
         context: CliContextPort,
     ) -> EntityWriteProcessStatePort:
         repository: EntityRepositoryPort = EntityWriteRequest.repository(context)
+        if not EntityWriteRequest.has_facade(context):
+            return EntityWriteProcessState.UNDEFINED
         dataset_path: Optional[Path] = EntityWriteRequest.target_dataset(context)
         if dataset_path is None:
             dataset_path = EntityDatasets.first(
@@ -180,7 +218,7 @@ class EntityWriteStateEvaluatorAdapter(EntityWriteStateEvaluatorPort):
                 EntityWriteRequest.entity_iri(context),
             )
         if dataset_path is None:
-            return EntityWriteProcessState.UNDEFINED
+            return EntityWriteProcessState.FACADE_LOCATED
         context.set_parameter_value(
             EntityWriteRequest.DATASET_PATH_KEY, str(dataset_path)
         )
@@ -188,9 +226,7 @@ class EntityWriteStateEvaluatorAdapter(EntityWriteStateEvaluatorPort):
         if not repository.data_source_exists(dataset_path):
             return EntityWriteProcessState.DATASET_FOUND
 
-        facade: EntityFacade = EntityFacadeLocator.of(
-            EntityWriteRequest.entity_iri(context)
-        )
+        facade: EntityFacade = EntityWriteRequest.facade(context)
         if not set(facade.column_names()) <= set(repository.columns(dataset_path)):
             return EntityWriteProcessState.DATA_SOURCE_AVAILABLE
 
@@ -251,14 +287,14 @@ class EntityWriteStateTransitionHandler(EntityWriteStateTransitionHandlerPort):
     def can_transit_to(self, to_state: EntityWriteProcessStatePort) -> bool:
         active_state: EntityWriteProcessStatePort = self.current_state
         if active_state == EntityWriteProcessState.UNDEFINED:
-            return to_state == EntityWriteProcessState.DATASET_FOUND
+            return to_state == EntityWriteProcessState.FACADE_LOCATED
 
         return active_state != to_state
 
     def perform_state_transition(
         self, to_state: EntityWriteProcessStatePort
     ) -> None:
-        if self.observed_state == to_state:
+        if self._reached(to_state):
             return
 
         self._logger.log_info(
@@ -281,6 +317,15 @@ class EntityWriteStateTransitionHandler(EntityWriteStateTransitionHandlerPort):
             )
         finally:
             self._observed_state = None
+
+    def _reached(self, to_state: EntityWriteProcessStatePort) -> bool:
+        """
+        Whether the writing already is in the state, or in one after it: the facade is located before anything is
+        read from the disk, so the first states can be behind what the disk already holds.
+        """
+        sequence: List[str] = EntityWriteStatechart.sequence()
+        observed_name: str = self.observed_state.value.strip("_")
+        return observed_name in sequence and sequence.index(observed_name) >= sequence.index(to_state.value.strip("_"))
 
     def validate_state_transition(
         self,

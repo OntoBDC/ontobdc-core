@@ -15,6 +15,8 @@ class RequiredParameter:
     ends up running somewhere nobody asked for.
     """
 
+    UNRESOLVED_SUFFIX = "_unresolved"
+
     @staticmethod
     def of(context: CliContextPort, name: str) -> str:
         """
@@ -24,6 +26,10 @@ class RequiredParameter:
         """
         value: Optional[str] = RequiredParameter.optional(context, name)
         if value is None:
+            # A strategy that was asked for something it could not find says why, under the name of the value and this suffix.
+            reason: Optional[str] = RequiredParameter.optional(context, f"{name}{RequiredParameter.UNRESOLVED_SUFFIX}")
+            if reason is not None:
+                raise ValueError(reason)
             raise ValueError(
                 f"Required parameter is missing from the command context: "
                 f"{name}"
