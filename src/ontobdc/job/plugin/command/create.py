@@ -36,7 +36,7 @@ class JobCreateCommand(CliCommandPort):
                 "valued": True,
                 "parameter": "job_graph_url",
                 "description": (
-                    "The HTTP(S) address or local filesystem path of the graph that holds the procedure."
+                    "The HTTP(S) address, local filesystem path, or file of an installed package (package:<package>/<path>) of the graph that holds the procedure."
                 ),
                 "type": "str",
                 "usage": (

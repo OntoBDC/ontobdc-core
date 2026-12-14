@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any, Dict
 
 from rdflib import Graph, URIRef
@@ -8,6 +9,7 @@ from ontobdc.job.adapter.procedure_graph import ProcedureGraph
 from ontobdc.job.plugin.machine.job_create.machine import JobCreateRequest
 from ontobdc.job.plugin.machine.job_create.state import JobCreateProcessState
 from ontobdc.shared.adapter.capability import TransactionCapability
+from ontobdc.shared.adapter.parameter import RequiredParameter
 from ontobdc.shared.domain.model.capability import CapabilityMetadata
 
 
@@ -41,7 +43,7 @@ class TargetLocatedCapability(TransactionCapability):
     def execute(self, context: CliContextPort) -> Dict[str, Any]:
         graph: Graph = JobCreateRequest.required(context, JobCreateRequest.GRAPH_KEY)
         node: URIRef = JobCreateRequest.required(context, JobCreateRequest.PROCEDURE_NODE_KEY)
-        target: JobTarget = JobTarget.locate(ProcedureGraph.target(graph, node))
+        target: JobTarget = JobTarget.locate(ProcedureGraph.target(graph, node), Path(str(RequiredParameter.of(context, "container_path"))))
         context.set_parameter_value(JobCreateRequest.TARGET_KEY, target.id)
 
         return {"resulting_state": JobCreateProcessState.TARGET_LOCATED, "target": target.id, "kind": target.kind}

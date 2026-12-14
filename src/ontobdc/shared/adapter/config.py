@@ -118,6 +118,22 @@ class ConfigDataAdapter(ConfigDataPort):
         return None
 
     @property
+    def machine_packages(self) -> List[str]:
+        """
+        The installed Python packages, besides ``ontobdc``, whose machines the jobs of the container can execute
+        (``machine_packages`` of the config.yaml of the container, a list of package names, such as ``infobim``).
+        A container that names none has none.
+
+        Raises:
+            ValueError: ``machine_packages`` is not a list of names.
+        """
+        packages: Any = (self._config_data or {}).get("machine_packages", [])
+        if not isinstance(packages, list) or not all(isinstance(name, str) and name.strip() for name in packages):
+            raise ValueError(f"machine_packages of {self._config_file} must be a list of package names.")
+
+        return [name.strip() for name in packages]
+
+    @property
     def context_data(self) -> Dict[str, Any]:
         """
         Get context data.

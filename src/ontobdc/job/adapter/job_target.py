@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any, List, Optional, Tuple, Type
 
 from ontobdc.run.adapter.fsm import FsmIdLocator
+from ontobdc.shared.adapter.config import ConfigDataAdapter
 from ontobdc.shared.adapter.loader import CapabilityLoader
 from ontobdc.storage.adapter.file import StorageFileLocator
 from ontobdc.storage.adapter.storage_addons import StorageAddons
@@ -21,16 +22,18 @@ class JobTarget:
     addon: Optional[str] = None
 
     @classmethod
-    def locate(cls, target_id: str) -> "JobTarget":
+    def locate(cls, target_id: str, container: Path) -> "JobTarget":
         """
-        The machine or the capability that has the id, looked for in every plugin of every module and, when nothing there
-        has the id, in the addons installed in the storage.
+        The machine or the capability that has the id, looked for in every plugin of every module and of the packages the
+        container says its jobs can execute (``machine_packages`` of its config.yaml) and, when nothing there has the id,
+        in the addons installed in the storage.
 
         Raises:
             LookupError: nothing has the id, or both a machine and a capability do.
         """
         capability: Optional[Type[Any]] = CapabilityLoader().get(target_id)
-        machine: Optional[Tuple[Any, Type[Any]]] = FsmIdLocator().locate(target_id)
+        machine_packages: Tuple[str, ...] = (*FsmIdLocator.DEFAULT_ROOT_PACKAGES, *ConfigDataAdapter(str(container)).machine_packages)
+        machine: Optional[Tuple[Any, Type[Any]]] = FsmIdLocator(machine_packages).locate(target_id)
         if capability is not None and machine is not None:
             raise LookupError(f"Both a capability and a machine have the id {target_id}.")
         if machine is not None:

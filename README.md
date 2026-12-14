@@ -2,479 +2,229 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-> **If you just landed**: OntoBDC is a **local-first semantic runtime that gives
-> executable context to portable data and files**, allowing them to be identified,
-> related and operated through capabilities without depending on a central
-> platform.
+OntoBDC (`ontobdc` on PyPI) is the local engine of [InfoBIM](https://infobim.org). It turns a directory into a container: the files stay where they are, and a hidden `.__ontobdc__/` folder holds the container identity, a Frictionless Data Package, an RO-Crate and per-dataset metadata. The CLI entry point is `ontobdc` (`ontobdc.cli:main`). This tree is version 0.30.0.
 
-OntoBDC turns ordinary folders into **self-describing containers**: each
-container carries data, metadata, semantic links (in RDF / JSON-LD / TTL),
-validation rules, computational capabilities and instructions for how to render
-itself as static HTML.
+Built by BrasiData (Elias Magalhães, [EliasMPJunior](https://github.com/EliasMPJunior)). The web app is [databim.tech](https://databim.tech). The InfoBIM command line is the separate `infobim` package.
 
-The architecture is **offline-first** and built on open standards: ICDD ISO 21597
-for organizing documents + linksets, OWL/RDF/SKOS for semantics,
-`skos:Concept` for Subjects and W3C `oa:Annotation` for annotations.
+## Requirements
 
----
-
-## 3-minute Quickstart
+Python `>=3.10` (`requires-python` in `pyproject.toml`).
 
 ```bash
-# 1. Install the package
 pip install ontobdc
+```
 
-# 2. Create a workspace (the "root" where everything is indexed)
+Runtime dependencies, as pinned in `pyproject.toml`. Unlisted packages have no version pin:
+
+| Package | Pin |
+|---|---|
+| pydantic, PyYAML, rfc3987, rdflib, requests, frictionless, sismic, pyfiglet, pyshacl, textual, Jinja2, rocrate, openpyxl | none |
+| brasidatacenter | `>=0.18.0` |
+| pillow | `>=10.0.0` |
+| pillow-heif | `>=0.18.0` |
+
+Optional extras:
+
+| Extra | Installs |
+|---|---|
+| `ontobdc[dev]` | `ontobdc-dev` |
+| `ontobdc[view]` | `ontobdc-view` |
+| `ontobdc[a3]` | pillow, stanza, `sentence-transformers>=3.0` |
+
+`pytest` is not a dependency of this package.
+
+## Workspace and container
+
+`ontobdc init` in the current directory creates the storage root: `.__ontobdc__/config.yaml`, `.__ontobdc__/storage.ttl` (the index of containers) and `.__ontobdc__/context.ttl`.
+
+A container is a folder whose `.__ontobdc__/container.ttl` exists. `ontobdc container --create <path>` writes that metadata, the Data Package and the RO-Crate, and registers the folder in the storage index. A dataset is a subfolder of a container with its own `.__ontobdc__/dataset.ttl`. Entity rows are a CSV spreadsheet or Turtle files in the dataset; CSV is used when both exist.
+
+Most container commands take `--container <id-or-path>`. Without it, the container is resolved from the current directory. `container --delete <id>` removes the index entry and leaves the files on disk.
+
+## Output
+
+These flags are stripped before command routing, so they can be added to any command:
+
+| Flag | Effect |
+|---|---|
+| *(none)* | Framed terminal (`rich`). `ONTOBDC_CLI_BORDERLESS=1` prints the same response without the frame. |
+| `--json` | The response as JSON (`title`, `description`, `content`, `severity`). |
+| `--html` | Same printed JSON as `--json`. It does not write an HTML page. |
+| `--silent`, `-s` | Run the command and do not print the response. |
+| `--log-level <level>` | RFC 5424 name (`EMERGENCY`, `ALERT`, `CRITICAL`, `ERROR`, `WARNING`/`WARN`, `NOTICE`, `SUCCESS`, `INFO`/`INFORMATIONAL`, `DEBUG`). Default is `NOTICE`. Also `--log-level=<level>`. |
+
+`container --inspect --interactive` (`-i`) opens a Textual tree (search; `e` expand all, `c` collapse all, `q` quit, arrows, Enter or Space to toggle). The command returns an interactive response, and the shell does not print it again.
+
+`ontobdc` with no arguments prints the command tree. `ontobdc --help` / `-h` prints a one-line summary of each top-level command. `ontobdc <command> --help` prints that command. `ontobdc --version` / `-v` prints the installed version.
+
+## Commands
+
+### `init`
+
+| Command | What it does |
+|---|---|
+| `ontobdc init` | Create the storage root in the current directory. |
+| `ontobdc init --addon <folder or GitHub tree URL>` | Add an addon from a local folder or `https://github.com/<owner>/<repo>/tree/<ref>/<folder>`. |
+
+### `container`
+
+| Command | What it does |
+|---|---|
+| `ontobdc container --create <path>` | Create a container at `<path>` and register it. |
+| `ontobdc container --list` (`-l`) | List containers in the storage index. |
+| `ontobdc container --inspect [--container <id-or-path>]` | Print one container. |
+| `ontobdc container --inspect --interactive` (`-i`) | Same data in a Textual tree. |
+| `ontobdc container --refresh [--container <id-or-path>] [--config <yaml-or-json>]` | Rebuild datasets, the Data Package and the RO-Crate from the files on disk. `--config` copies application constraints into the container config. |
+| `ontobdc container --health [--container <id-or-path>] [--config <yaml-or-json>]` | Report whether metadata, the index and the manifests agree. It does not repair them. |
+| `ontobdc container --usage [--container <id-or-path>]` | File count and size, in total and by type. |
+| `ontobdc container --update <source> [--container <id-or-path>]` | Write container metadata. `<source>` is a `.json` file, a one-row `.csv` file, a JSON object, or `key=value` assignments separated by commas. |
+| `ontobdc container --attach [--container-path <path>\|--container <path>] [--config <yaml-or-json>]` | Register an existing container on this storage root, then refresh it. Without a path, the current directory is the container. |
+| `ontobdc container --delete <id>` | Unregister a container. Files stay. |
+| `ontobdc container --reconcile [--container <id-or-path>]` | List files the RO-Crate names that are missing on disk, and files of the same name elsewhere, and record the current state in the crate history. |
+| `ontobdc container --remote <http(s)-url>` | Download a remote `.obdc` file into the current directory. An existing file of the same name is not overwritten. |
+| `ontobdc container --create-dataset <title> [--container <id-or-path>]` | Create a dataset. The title must contain a letter or a digit; the folder name is the slug. |
+| `ontobdc container --delete-dataset <name> [--container <id-or-path>] [--purge]` | Unregister a dataset. `--purge` also deletes its folder. |
+| `ontobdc container --add-triple '<subject>;<predicate>;<object>' [--container <id-or-path>]` | Append one triple to `container.ttl`. |
+| `ontobdc container --triple '<subject>[;<predicate>]' [--container <id-or-path>]` | List what `container.ttl` says about a subject. |
+| `ontobdc container --entity [--container <id-or-path>]` | List the entity types kept in the container. |
+| `ontobdc container --entity <type> --dataset [--container <id-or-path>]` | Ensure the container has a dataset for that type. |
+| `ontobdc container --entity <type> --list [--container <id-or-path>]` | List instances. `<type>` is an IRI or a name the ontology publishes. |
+| `ontobdc container --entity <type> --tree [--container <id-or-path>]` | Same instances as a tree, using the facade. |
+| `ontobdc container --entity <type> --create <source> [--container <id-or-path>]` | Create one instance. `<source>` is a `.json` file, a `.csv` file, a JSON object, or comma-separated `key=value` assignments. The facade supplies defaults and rejects unknown fields. |
+| `ontobdc container --entity <id> --inspect [--container <id-or-path>]` | Print one instance. |
+| `ontobdc container --entity <id> --update <source> [--container <id-or-path>]` | Change fields. `<source>` has the same forms as `--create`. |
+| `ontobdc container --entity <id> --delete [--container <id-or-path>]` | Remove one instance. |
+
+### `annotate`
+
+The component token is `annotate`. Annotation types are the subclasses of `Annotation` in the brasidatacenter ontology `http://datacenter.app.br/ontology/domain/annotation/taxonomy/type.ttl`. A type is named by its IRI or by a label or identifier in any language (`note`, `issue`, `question`, and whatever else that ontology declares). There is no fixed list in this package.
+
+| Command | What it does |
+|---|---|
+| `ontobdc annotate --title "<title>" [--type <type>] [--text "<text>"] [--author "<name>"] [--completed-at <ISO-8601>] [--related <file>]... [--container <id>]` | Create an annotation. `--type` defaults to `note`. `--related` may be repeated. |
+| `ontobdc annotate --type <type> --point <drawing>` | Create an annotation on points picked on a drawing. This package has no viewer: the caller must inject one, and the command fails naming what is missing. |
+| `ontobdc annotate --list [--type <type>] [--open] [--container <id>]` | List annotations grouped by ontology type. `--open` keeps those with no `completed_at`. |
+| `ontobdc annotate --guid <id> [--type <type>] [--title "<title>"] [--text "<text>"] [--author "<name>"] [--completed-at <ISO-8601>] [--related <file>]... [--container <id>]` | Change the named fields. `--related` replaces the related documents. |
+| `ontobdc annotate --guid <id> --clear <text\|author\|related\|completed_at\|geometry>... [--container <id>]` | Empty optional fields. Title and type cannot be cleared. |
+| `ontobdc annotate --export excel --type <type> [--only <id\|id...>] [--output <file>] [--language <en\|pt-br\|es-es>] [--container <id>]` | Write an Excel workbook (index, photo archive, one carousel sheet per photo). `excel` is the only format. Default language is `en`. Without `--output` the workbook stays with the export ETL files. |
+| `ontobdc annotate --guid <id> --shape <name> [--param <name>=<value>]... [--stroke <#rrggbb>] [--stroke-width <number>] [--fill <#rrggbb>] [--container <id>]` | Append a shape. Flat: `rectangle`, `circle`, `amoeba`, `cross`. Spatial: `box`, `cylinder`, `sphere`, `lollipop`. |
+| `ontobdc annotate --guid <id> --move-geometry <geometry-id> --by <dx,dy[,dz]> [--container <id>]` | Move one geometry. |
+| `ontobdc annotate --guid <id> --delete-geometry <geometry-id> [--container <id>]` | Remove one geometry. |
+| `ontobdc annotate --guid <id> --restore-geometry <geometry-id> --wkt <text> --position <n> [--shape <name>] [--stroke <#rrggbb>] [--stroke-width <number>] [--fill <#rrggbb\|none>] [--container <id>]` | Put a geometry back at index `<n>`. |
+| `ontobdc annotate --guid <id> --style-geometry <geometry-id> [--stroke <#rrggbb>] [--stroke-width <number>] [--fill <#rrggbb\|none>] [--container <id>]` | Change stroke and fill. |
+| `ontobdc annotate --guid <id> --view <base64 of a PNG> [--container <id>]` | Store the PNG of the document as the person left it. |
+
+### `comment`
+
+Comments are allowed when the entity facade declares `facade:isCommentable`.
+
+| Command | What it does |
+|---|---|
+| `ontobdc comment --guid <entity-id> --create <text> [--author <name>] [--reply-to <comment-id>] [--container <id>]` | Append a comment, or a reply. |
+| `ontobdc comment --guid <entity-id> --list [--container <id>]` | List the thread. |
+| `ontobdc comment --update <comment-id> [--text <text>] [--author <name>] [--container <id>]` | Change text or author. |
+| `ontobdc comment --delete <comment-id> [--container <id>]` | Remove a comment and its replies. |
+
+### `context`
+
+| Command | What it does |
+|---|---|
+| `ontobdc context --entity --inspect` | List every entity brasidatacenter publishes. |
+| `ontobdc context --entity <iri> --inspect` | Print the facade of one entity. |
+| `ontobdc context --term <text> --inspect` | Inspect a value in the context dictionary. |
+| `ontobdc context --suggestion [--container <id-or-path>]` | Suggest an ontology class for each file the RO-Crate lists, from the file paths. |
+
+### `storage`, `job`, `run`
+
+| Command | What it does |
+|---|---|
+| `ontobdc storage --inspect` | Print the storage root of this execution. |
+| `ontobdc job --create <graph URL or path> --procedure <node> [--container <id-or-path>] [--<parameter> <value>]...` | Create a job for one node of a graph and start it outside this process. The graph is an `http(s)` URL or a local path. |
+| `ontobdc job --list` (`-l`) `[--finished \| --all] [--container <id-or-path>]` | Active jobs, finished jobs, or both. Without `--container`, every registered container. |
+| `ontobdc job --clear [--container <id-or-path>]` | Delete jobs that finished with no error. |
+| `ontobdc job --purge [--container <id-or-path>]` | Delete every job that is not running. |
+| `ontobdc run --capability <capability-id> [--container <id-or-path>]` | Run one capability by its `METADATA.id`. |
+| `ontobdc run --fsm <statechart.yaml> [--container <id>] [--<parameter-name> <value>]...` | Run the state machine whose YAML is that file or a path inside an installed package. Extra flags are the machine's parameters. |
+
+### Delegated commands
+
+These commands do nothing unless the other package is installed or a checkout sits next to this one. They replace this process with that package's CLI.
+
+| Command | Forwards to |
+|---|---|
+| `ontobdc view ...` | `python -m ontobdc_view` ([ontobdc-view](https://github.com/EliasMPJunior/ontobdc-view)). HTML presentation lives there, not in this package. |
+| `ontobdc ddock ...` | The same package, with the `ddock` token kept (`ontobdc ddock --install` becomes `ontobdc-view ddock --install`). |
+| `ontobdc a3 ...` | `python -m ontobdc_a3` ([ontobdc-a3](https://github.com/EliasMPJunior/ontobdc-a3)). |
+| `ontobdc dev ...` | `python -m ontobdc_dev` ([ontobdc-dev](https://github.com/EliasMPJunior/ontobdc-dev)). `ontobdc dev doc --create ...` adds `--system ontobdc` when `--system` is omitted. |
+
+## Example
+
+```bash
+pip install ontobdc
 mkdir -p ~/my-workspace && cd ~/my-workspace
 ontobdc init
-
-# 3. Turn a folder into a container
-mkdir first-container && cd first-container
-ontobdc container --create .
-
-# 4. Drop files into it (PDFs, images, spreadsheets, ...), then refresh
-ontobdc container --refresh
-
-# 5. Look at it, measure it, check it
+ontobdc container --create my-container
+cd my-container
 ontobdc container --inspect
-ontobdc container --usage
+ontobdc container --refresh
 ontobdc container --health
-
-# 6. Create and list entities (tasks, annotations, ...)
-ontobdc container --entity Task --create 'title=Review the plans'
-ontobdc container --entity Task --list
+ontobdc container --usage
+ontobdc annotate --type note --title "Review the plans" --text "Check sheet A1"
+ontobdc annotate --list --open
+ontobdc container --entity
 ```
 
-Add `--json` to any command for machine-readable output. The complete command
-list is in the
-[command catalog](https://github.com/OntoBDC/ontobdc-doc), and the full
-documentation at the OntoBDC site.
+`--entity <type>` needs an IRI or a name the installed brasidatacenter ontology publishes. The fields in `--create` have to be fields of that type's facade.
 
----
-
-## Core concepts
-
-Before diving in, internalize these 9 terms. They show up across the whole
-codebase, tests, documentation and CLI. Hierarchical relationship:
+## Layout
 
 ```
-OntoBDC Workspace
-  └── Storage (global index + registrations)
-        ├── Container 1  ← (e.g. one project, one dBriefcase)
-        │     ├── Dataset A (document.pdf, photo.png, spreadsheet.xlsx ...)
-        │     ├── Dataset B
-        │     ├── Linkset (semantic links between datasets)
-        │     └── .__ontobdc__/  (container metadata: ontologies, manifests,
-        │                         semantic facades, indexes and views)
-        └── Container 2 ...
+src/ontobdc/
+  cli/         entry point, command routing, terminal frame
+  container/   containers, datasets, entities, health, refresh
+  storage/     storage root and on-disk names
+  annotate/    annotation commands and the annotation model
+  comment/     comment threads
+  context/     facades, dictionary, file-meaning suggestions
+  job/         jobs
+  run/         capability and state-machine runners
+  view/        proxy to ontobdc-view
+  ddock/       proxy to ontobdc-view (ddock token)
+  a3/          proxy to ontobdc-a3
+  dev/         proxy to ontobdc-dev
+  shared/      ontologies, parameters, capabilities
+test/          e2e, machine, check, capability, storage
+docs/architecture/capability-parameter-resolution.md
 ```
 
-### 1. Workspace
+The only document under `docs/` is `docs/architecture/capability-parameter-resolution.md`. `ontobdc dev` generates further CLI docs when `ontobdc-dev` is installed. The documentation scope declared in `pyproject.toml` is the current CLI command surface, with source `https://ontobdc.org/`.
 
-The **root directory** where you ran `ontobdc init`. It holds the global index
-of every known container. Inside a workspace OntoBDC can:
+## Tests
 
-- list all registered containers;
-- cross-relate containers;
-- provide the implicit context for parameter strategies (when you `cd` into a
-  container folder, its identity is inferred automatically).
-
-A workspace is identified by the hidden `.__ontobdc__/` folder at its root.
-
-### 2. Storage
-
-OntoBDC's **persistence subsystem**. Responsible for:
-
-- registering (`attach`) / unregistering (`delete`) containers in the workspace;
-- driving the create (`create`) and update (`update`) lifecycle of containers
-  and datasets;
-- generating and maintaining "dataset facades": indexed, ready-to-consume
-  semantic caches of each dataset inside a container.
-
-Corresponding CLI commands: `ontobdc storage --help` (the workspace) and
-`ontobdc container --help` (each container).
-
-### 3. Container
-
-A container is **any self-describing data folder** OntoBDC recognizes.
-Your files stay where they are. The container adds a hidden `.__ontobdc__/`
-folder next to them with:
-
-- `container.ttl`: the container's identity and description, in RDF;
-- `datapackage.json` and `ro-crate-metadata.json`: the Data Package and the
-  RO-Crate of the files it holds;
-- `etl/`: the records of what was done to it;
-- one `.__ontobdc__/` per dataset, with its `dataset.ttl` and its payload
-  (`document`, `linkset` and `triple`), following the ICDD ISO 21597 contract.
-
-A container is identified by a stable UUID (`container_id`) and a filesystem
-location. You can have as many containers as you want registered in a single
-workspace.
-
-### 4. Dataset
-
-The smallest **concrete** data unit inside a container:
-
-- a `.pdf` document;
-- an inspection `.jpg` photo;
-- a budget or schedule `.xlsx` spreadsheet;
-- a `.docx` file;
-- and so on.
-
-Each dataset has, alongside the original file:
-
-- **metadata** (MIME type, size, hash, semantic type declared by URI);
-- a **dataset facade** (processed semantic cache consumed by annotations,
-  WorkStreams, views and search).
-
-### 5. Linkset (semantic binding)
-
-Linksets are `.ttl` (RDF Turtle) files inside the canonical
-`.__ontobdc__/linkset/` folder that encode **bindings between datasets** using
-the standard ICDD ISO 21597 class `ls:DirectedBinaryLink`.
-
-Concrete example from the codebase:
-
-- OntoBDC's WorkStream uses two separate linkset files:
-  - `WorkStreamResource.ttl` → "confirmed / related" resources (Related tab).
-  - `WorkStreamSuggested.ttl` → suggested / rejected resources, with a full
-    audit trail (`obdc:suggestionStatus = Proposed | Rejected`,
-    `obdc:suggestionModifiedAt = xsd:dateTimeStamp`).
-
-**Project golden rule**: never use `.__ontobdc__/relation/` or ad-hoc folders.
-The canonical structure is ALWAYS `.__ontobdc__/linkset/`.
-
-### 6. dBriefcase — "portable digital briefcase"
-
-A **dBriefcase** is a portable artifact operated by OntoBDC. Think of it as:
-
-> "The dBriefcase is the portable briefcase (transportable via pen-drive /
-> QR Code / ZIP / file sharing) that holds all your data, identity, rules,
-> events and capabilities. OntoBDC is the program that opens, organizes,
-> interprets and uses dBriefcases."
-
-Principles of a dBriefcase:
-
-- **User sovereignty**: no central platform owns it. The user decides what
-  enters and what is shared.
-- **Self-contained**: carries semantics + presentation together. You reopen
-  it 5 years from now without depending on any SaaS.
-- **Offline-first**: works on `file://` in the browser via File System Access
-  API, no authentication required.
-- **Composable**: a person can own a personal dBriefcase, share it via QR
-  Code; the recipient creates a private local annotation layer on top of it
-  ("the published dBriefcase says who the person is; my local annotation says
-  who they are *to me*").
-
-Mental one-liner:
-> **OntoBDC = program. dBriefcase = what it carries.**
-
-### 7. dDock — "digital dock" for events
-
-The `dDock` is the **runtime or hardware infrastructure that receives, stores,
-persists and delivers events** — with zero domain intelligence. It is proudly
-dumb: store-and-forward.
-
-Physical analogy: imagine a docking station you plug your phone into. The dock
-does not understand *what* an event means; it only guarantees events arrive,
-are stored safely, and are dispatched at the right time to whoever is listening.
-
-Characteristics:
-
-- Does not render UI.
-- Does not interpret intent.
-- Persists events for replay and audit.
-- Can be implemented as:
-  1. a **browser** with File System Access API support (universal runtime!);
-  2. a BLE/USB/mesh hardware device on the field;
-  3. a LAN gateway.
-
-> **Axiom**: *every dDock has a PresentationLayer*. Without presentation the
-> events stored inside are invisible to the user.
-
-### 8. PresentationLayer & Presentation Surface
-
-The **PresentationLayer** is the layer that materializes dDock events and
-intentions into something perceptible to the user. In OntoBDC the final
-materialization is a **Presentation Surface**: a static HTML file (generated
-by `ontobdc view`) with tiles, web components, WorkStreams, annotations and
-semantic links.
-
-Summary flow:
-```
-Event / intent  →  dDock (store & forward)  →  Presentation Agent
-              →  Tile (web component)  →  Surface layout
-              →  User interaction  →  new event flows back to dDock
-```
-
-Presentation is fully decoupled from semantics: the same container can have
-multiple views (flags `--type standard`, `--representation html`,
-`--language pt/en`).
-
-### 8.1 Terminal Surface — the frame every command prints
-
-Every command the CLI runs in `rich` mode comes back framed:
-
-```
-┌── >_ OntoBDC ────────────────────────────────────────────────────────────────┐
-│                                                                              │
-│ CONTAINERS                                                                   │
-│                                                                              │
-│ Found 3 container(s) in the storage.                                         │
-│                                                                              │
-└──────────────────────────────────────────────────────────────────────────────┘
-```
-
-That frame is the terminal's Presentation Surface. It is not decoration
-around printed text: it is the same surface model as the HTML one described
-above — regions, tiles, placements — rendered with box-drawing characters
-instead of DOM.
-
-#### The three bands
-
-A surface is one outer border enclosing three vertical bands:
-
-| Band | Where | Carries |
-|---|---|---|
-| `OperationRegion` | top chrome | the brand tile — the `>_ OntoBDC` you see cut into the top border |
-| `ContentRegion` | body | the response, full inner width unless a layout says otherwise |
-| `PinnedRegion` | bottom chrome | tiles pinned to the bottom border |
-
-**The cutouts are the mechanism, not an effect.** The top border is normally
-a solid `┌────────┐`. A tile placed in the `OperationRegion` *opens a hole*
-in that line and sits flush inside the frame at that column, replacing the
-border glyphs with its own content. The bottom border works the same way for
-the `PinnedRegion`. This mirrors the HTML operation bar, where the logo tile
-is the first element.
-
-#### How a response becomes a frame
-
-```
-CommandResponse
-    ↓  ResponseWidgetLoaderAdapter        decides WHAT: a list of Widgets
-    ↓  WidgetMarkdownStrategyFactory      decides HOW each Widget reads as markdown
-    ↓  ResponseMarkdownComposer           one markdown body
-    ↓  TerminalSurfaceRenderer            decides the framing: width, bands, cutouts
-string with ANSI
-```
-
-A `CommandResponse` never knows it will be framed, and never knows whether
-its content will end up a table, a key-value list or a bullet list. Only the
-widget adapters know that, and only the renderer knows the terminal is
-80 columns wide today.
-
-#### The colour is the response type
-
-The whole border is tinted, and the tint is chosen from the kind of response,
-not passed in by the command:
-
-| Response | Theme | RGB |
-|---|---|---|
-| `ExceptionCommandResponse` | `error` | `(186, 26, 26)` |
-| `HelpCommandResponse` | `info` | `(2, 119, 189)` |
-| `RunCommandResponse` | `neutral` | `(117, 117, 117)` |
-| anything else | `ontobdc` | `(0, 180, 216)` |
-
-`ResponsePresentationPolicy` walks the response's MRO to find the theme, so a
-subclass inherits its parent's presentation without declaring anything. A
-response that carries its own `severity` overrides the badge, not the theme.
-
-`SurfacePalette` is the single source for those values, and it also holds
-`success` and `warning` for responses that want them.
-
-#### Where each piece lives
-
-| Piece | Module |
-|---|---|
-| the renderer, bands, cutout maths | `cli/adapter/surface.py` — `TerminalSurfaceRenderer` |
-| the port the CLI depends on | `cli/domain/port/renderer.py` — `TerminalSurfacePort` |
-| box-drawing characters | `shared/adapter/surface/box.py` — `SurfaceBox` |
-| theme colours | `shared/adapter/surface/palette.py` — `SurfacePalette` |
-| region and placement model | `shared/domain/model/surface.py` |
-| widgets | `cli/component/widget/python.py` |
-| widget → markdown | `cli/adapter/renderer.py` |
-
-#### Putting another brand in the frame
-
-`TerminalSurfaceRenderer.with_content_surface(body, theme=..., operation_tile=...)`
-takes a ready-made `TerminalTileRenderable` and registers it as the operation
-tile, so a downstream executable gets its own name in the cutout without
-touching the renderer or re-implementing frame assembly.
-
-That is exactly how the sibling `infobim` CLI prints
-`┌── >_ InfoBIM ──` over the same surface: it implements
-`TerminalSurfacePort` with a renderer call that passes its own tile, and
-changes nothing else.
-
-### 9. dWorker — "digital workers" / agents
-
-**dWorkers** are specialized workers that perform bounded work over data and
-artifacts. They are an architectural concept of their own and must not be
-collapsed into OntoBDC's internal runtime mechanisms.
-
-A dWorker may expose or execute capabilities, but a **capability is not itself
-a dWorker**. Likewise, state machines, checks and hotfixes are runtime
-mechanisms used to coordinate, validate or repair execution; they are not
-synonyms for dWorkers.
-
-The important distinction is responsibility: capabilities describe what can
-be done, state machines coordinate transitions, checks validate conditions,
-hotfixes repair conditions when possible, and dWorkers are the specialized
-workers that actually perform bounded work.
-
----
-
-## Relationship between the "d-concepts"
-
-```
-┌───────────────────────────────────────────────────────────────┐
-│                      dBriefcase (data)                        │
-│  containers + datasets + linksets + ontologies + rules        │
-└───────────────────────┬───────────────────────────────────────┘
-                        │ is loaded / operated by
-                        ▼
-┌───────────────────────────────────────────────────────────────┐
-│                      OntoBDC (runtime)                        │
-│  CLI, storage, context, view, WorkStreams, annotations        │
-└──┬───────────────────────────┬───────────────────────────────┬─┘
-   │ events                    │ commands / work               │ events
-   ▼                           ▼                               ▼
-┌────────┐              ┌──────────────┐              ┌──────────────────────┐
-│ dDock  │◀────────────▶│  dWorkers    │─────────────▶│ PresentationLayer /  │
-│ store- │  events      │  (workers)   │  outcomes    │ Presentation Surface │
-│ forward│              │              │              │  (HTML + tiles)      │
-└────────┘              └──────────────┘              └──────────────────────┘
-```
-
----
-
-## What ships out-of-the-box with OntoBDC?
-
-### · Typed annotations (5 categories, strict contract)
-
-| Category | Purpose | Geometry |
-|---|---|---|
-| **Note** | Contextual explanation | one or many points |
-| **Issue** | Problem or question with lifecycle | point, bounding box, or none |
-| **Classification** | Semantic classification by URI | bounding box or none outside a representation |
-| **Location** | Representation / geospatial / relative / positional location | depends on kind |
-| **Record** | Evidence (photo, document, measurement, invoice) | point, bounding box, or none |
-
-Each annotation strictly separates: annotated target (`oa:hasTarget`),
-organizing Subjects (`dcterms:subject` as `skos:Concept`), person roles
-(creator / modifier / assignee / resolver / recorder), logical source vs.
-visual representation, and normalized geometry.
-
-### · Annotation Workspace + Subject Page
-
-The workspace unites spatial and non-spatial annotations with combinable
-filters (category, status, person, Subject, WorkStream, dimension, date,
-geometry presence), counters and legends all derived from the same visual
-contracts.
-
-The **Subject Page** (per-topic page) delivers 3 synchronized views:
-
-- **Space**: groups by representation first.
-- **Timeline**: creation, modification, recording, resolution events.
-- **People**: groups by the actual role played.
-
-### · Generic WorkStreams
-
-Dimensional organization mechanism (5W2H: what, why, who, when, where, how,
-how much) + related resources (Related tab), suggested resources (Suggested
-tab — with Proposed/Rejected audit trail) and discovered resources (Found
-tab).
-
-### · Presentation Surface generation pipeline (static HTML)
-
-Running `ontobdc view` inside a container the runtime:
-
-1. deletes stale ETL caches for idempotency;
-2. assembles the presentation model (`PresentationRepository`);
-3. injects domain-registered JS component tiles;
-4. runs the generation state machine;
-5. opens the resulting `index.html` in the default browser via `webbrowser.open`.
-
----
-
-## CLI — cheat-sheet (top commands)
-
-Complete user-centric reference with detailed descriptions, guards, response
-shapes and examples is cataloged in
-[`docs/2026-08-14-cli-command-reference.md`](docs/2026-08-14-cli-command-reference.md)
-(written before several commands were added; the catalog in the site is generated from the installed CLI).
-
-| Intent | Command |
-|---|---|
-| Initialize workspace | `ontobdc init` |
-| Check installed version | `ontobdc --version` \| `-v` |
-| Create a container in the current folder | `ontobdc container --create .` |
-| List registered containers | `ontobdc container --list` |
-| Refresh a container from its files | `ontobdc container --refresh` |
-| Inspect a container | `ontobdc container --inspect` |
-| Space used, in total and by file type | `ontobdc container --usage` |
-| Run the verifications of a container | `ontobdc container --health` |
-| Attach an existing container | `ontobdc container --container-path <path> --attach` |
-| Create an entity | `ontobdc container --entity <type> --create 'field=value'` |
-| List, update or delete entities | `ontobdc container --entity <type> --list`, `--entity <GlobalId> --update '…'`, `--entity <GlobalId> --delete` |
-| Deregister a container from the index | `ontobdc container --delete <container-id>` |
-| Analyze / guess entity types inside a file | `ontobdc context --analyse <filepath>` |
-| Browse the full entity catalog | `ontobdc context --entity --all` |
-| List instances of one entity type | `ontobdc context --container-id <id> --entity <URI>` |
-| Create a new entity instance | `ontobdc context --create "Name" --entity <URI> --container-id <id>` |
-| Learn an entity profile from reference files | `ontobdc context --learn-from <folder_or_zip> --entity <URI>` |
-| Import PDF / document into a container | `ontobdc context --import-from <filepath> --container-id <id>` |
-| Generate Surface + open in browser | `ontobdc view` (in container) or with `--container-id <id>` |
-| Delegate everything else to standalone dev CLI | `ontobdc dev <anything>` |
-
----
-
-## High-level code structure
-
-```
-ontobdc/ (this package)
-├── src/ontobdc/
-│   ├── cli/            → entry-point, CommandLoader, argument routing
-│   ├── storage/        → containers, datasets, manifests, facades, storage index
-│   ├── context/        → entities, workbooks, file analysis, imports, learn
-│   ├── view/           → HTML Surface generation, tiles, annotations UI
-│   ├── dev/            → proxy onto the separate ontobdc-dev package
-│   ├── shared/         → central adapters (ontology adapter, paths, config)
-│   └── domain/         → models, value objects, ports, requests, responses, exceptions
-├── tests/              → mirrors src/ package structure; part of the specification
-└── docs/               → architecture & reference documentation
-```
-
----
-
-## Development
+From this repository, with this checkout on `PYTHONPATH` so subprocesses import this tree:
 
 ```bash
-# install with dev extras
-pip install ontobdc[dev]
-
-# run full test suite
-pytest
-
-# JS syntax check (mandatory for any change in browser-side view assets)
-node --check src/ontobdc/view/plugin/asset/js/**/*.js
+PYTHONPATH="$PWD/src:$PWD" python -m pytest -q test/e2e
 ```
 
-Release validation targets: wheel/ZIP with proper package data, Surface opening
-offline via `file://`, annotate save-reopen with no regression, keyboard
-focus and visual contrast.
+How the end-to-end runner works, and what `test/e2e/annotate` covers, is in [test/e2e/README.md](test/e2e/README.md) and [test/e2e/annotate/README.md](test/e2e/annotate/README.md).
 
----
+## Related repositories
 
-## Related documentation (inside this package)
-
-| Title | Path |
+| Repository | Role |
 |---|---|
-| Presentation-layer technical debt audit report | [docs/2026-08-13-presentation-technical-debt-audit.md](docs/2026-08-13-presentation-technical-debt-audit.md) |
-| Complete CLI reference (14 commands, 5 components) | [docs/2026-08-14-cli-command-reference.md](docs/2026-08-14-cli-command-reference.md) |
-| AI agent rules — exhaustive architectural contract for contributors | [docs/AGENTS.md](docs/AGENTS.md) |
+| [infobim-wip](https://github.com/EliasMPJunior/infobim-wip) | InfoBIM CLI (`infobim` on PyPI) and engine on top of this package. |
+| [ontobdc-wip](https://github.com/EliasMPJunior/ontobdc-wip) | This engine. |
+| [ontobdc-view](https://github.com/EliasMPJunior/ontobdc-view) | View and dDock CLI that `ontobdc view` and `ontobdc ddock` forward to. |
+| [ontobdc-ddock](https://github.com/EliasMPJunior/ontobdc-ddock) | Application shell. |
+| [databim.tech](https://github.com/EliasMPJunior/databim.tech) | Web addon `org.infobim`. |
+| [ontobdc-addon](https://github.com/EliasMPJunior/ontobdc-addon) | Annotation, productivity and brasibim addons. |
+| [brasibim](https://github.com/EliasMPJunior/brasibim) | Django server. |
+| [ontobdc-a3](https://github.com/EliasMPJunior/ontobdc-a3) | Package behind `ontobdc a3`. |
+| [ontobdc-dev](https://github.com/EliasMPJunior/ontobdc-dev) | Package behind `ontobdc dev`. |
+| [ontobdc-doc](https://github.com/EliasMPJunior/ontobdc-doc) | Documentation site sources. |
 
----
+IDS validation, merge (by spatial node, by class, and `--direct`), discipline assignment and buildingSMART Data Dictionary (bsDD) integration are not commands in this repository.
 
 ## License
 

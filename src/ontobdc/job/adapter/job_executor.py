@@ -79,7 +79,7 @@ class JobExecutor:
 
         arguments: List[str] = []
         try:
-            target: JobTarget = JobTarget.locate(str(target_id))
+            target: JobTarget = JobTarget.locate(str(target_id), container)
             # A machine that works on the procedure leaves its ETL under the md5 of the IRI of the procedure: the job
             # tells it which one it is.
             arguments = target.arguments(

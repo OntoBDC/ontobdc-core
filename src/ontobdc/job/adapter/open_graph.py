@@ -1,4 +1,5 @@
-from pathlib import Path
+import importlib.util
+from pathlib import Path, PurePosixPath
 from typing import BinaryIO, ClassVar, Dict, Tuple
 from urllib.error import URLError
 from urllib.parse import ParseResult, urlparse
@@ -10,12 +11,15 @@ from rdflib.util import guess_format
 
 class OpenGraph:
     """
-    Reads an RDF graph from a public http or https address, or from a local filesystem path.
+    Reads an RDF graph from a public http or https address, from a local filesystem path, or from a file of an
+    installed Python package, given as ``package:<package>/<path in the package>`` (``package:infobim/project/ontology/job.ttl``):
+    the graph that comes with the package the machine is in, whatever the folder it is installed in.
 
     A graph that cannot be opened, is not RDF, or holds no triple is an error.
     """
 
     SCHEMES: ClassVar[Tuple[str, ...]] = ("http", "https")
+    PACKAGE_SCHEME: ClassVar[str] = "package"
     TIMEOUT_SECONDS: ClassVar[int] = 30
     MAX_BYTES: ClassVar[int] = 32 * 1024 * 1024
     FORMATS: ClassVar[Dict[str, str]] = {
@@ -45,10 +49,28 @@ class OpenGraph:
             if not parsed.netloc:
                 raise ValueError(f"{url} is not an http or https address.")
             return cls._load_url(url, parsed)
+        if parsed.scheme == cls.PACKAGE_SCHEME:
+            return cls._load_path(str(cls._package_file(url, parsed.path)))
         if parsed.scheme:
-            raise ValueError(f"{url} is not an http or https address or local filesystem path.")
+            raise ValueError(f"{url} is not an http, https or package address or local filesystem path.")
 
         return cls._load_path(url)
+
+    @classmethod
+    def _package_file(cls, source: str, address: str) -> Path:
+        """The file of the installed package the address names: ``<package>/<path in the package>``."""
+        package, _, inside = address.partition("/")
+        parts: Tuple[str, ...] = PurePosixPath(inside).parts
+        if not package or not parts or ".." in parts or PurePosixPath(inside).is_absolute():
+            raise ValueError(f"{source} is not a package address: it has to be package:<package>/<path in the package>.")
+        try:
+            spec = importlib.util.find_spec(package)
+        except (ImportError, ValueError) as error:
+            raise ValueError(f"{source} is not an open graph: the package {package} cannot be found: {error}") from error
+        if spec is None or not spec.submodule_search_locations:
+            raise ValueError(f"{source} is not an open graph: the package {package} is not installed.")
+
+        return Path(next(iter(spec.submodule_search_locations)), *parts)
 
     @classmethod
     def _load_url(cls, url: str, parsed: ParseResult) -> Graph:
