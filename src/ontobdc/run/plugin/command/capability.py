@@ -1,3 +1,4 @@
+import json
 from typing import Any, ClassVar, Dict, List, Optional
 
 from ontobdc.cli.domain.port.command import CliCommandPort
@@ -13,12 +14,20 @@ from ontobdc.cli.domain.response.command import RunCommandResponse
 class RunCapabilityCommand(CliCommandPort):
     """
     Execute a capability selected explicitly by its identifier.
+
+    Any other ``--<input> <value>`` pair is an input of that capability: the
+    flag names a property of its ``input_schema`` (dashes read as
+    underscores) and the value is converted to the type the schema declares.
+    A flag the capability does not declare is an error.
     """
 
     METADATA: CliCommandMetadata = CliCommandMetadata(
         id="capability",
         logical_component="run",
-        description="Execute a capability by its identifier.",
+        description=(
+            "Execute a capability by its identifier. Its inputs are given "
+            "as --<input> <value> flags."
+        ),
         depends_on=None,
         arguments=[
             {
@@ -91,13 +100,87 @@ class RunCapabilityCommand(CliCommandPort):
         if capability_id is None:
             return False
 
-        if not remaining:
-            return True
+        if RunCapabilityCommand.CONTAINER_FLAG in remaining:
+            if RunCapabilityCommand._extract(
+                remaining, RunCapabilityCommand.CONTAINER_FLAG
+            ) is None:
+                return False
 
-        return (
-            len(remaining) == 2
-            and remaining[0] == RunCapabilityCommand.CONTAINER_FLAG
-            and bool(remaining[1].strip())
+        return RunCapabilityCommand._input_pairs(remaining) is not None
+
+    @staticmethod
+    def _input_pairs(remaining: List[str]) -> Optional[Dict[str, str]]:
+        """
+        The ``--<input> <value>`` pairs left once the command's own flags are
+        taken out, or None when what is left is not made only of such pairs.
+        """
+        if len(remaining) % 2 != 0:
+            return None
+
+        pairs: Dict[str, str] = {}
+        for index in range(0, len(remaining), 2):
+            flag: str = remaining[index]
+            value: str = remaining[index + 1]
+            if not flag.startswith("--") or len(flag) == 2 or not value.strip():
+                return None
+            name: str = flag[2:].replace("-", "_")
+            if name in pairs:
+                return None
+            pairs[name] = value
+
+        return pairs
+
+    def _inputs(self, capability: Capability) -> Dict[str, Any]:
+        """
+        The capability inputs given as flags, converted to the types its
+        ``input_schema`` declares.
+        """
+        remaining: List[str] = list(self._request.command_args)
+        self._extract(remaining, self.CAPABILITY_FLAG)
+        self._extract(remaining, self.CONTAINER_FLAG)
+        pairs: Optional[Dict[str, str]] = self._input_pairs(remaining)
+        if pairs is None:
+            raise ValueError(f"Invalid capability inputs: {remaining}")
+
+        properties: Dict[str, Any] = capability.metadata.input_schema.get("properties", {})
+        inputs: Dict[str, Any] = {}
+        for name, raw in pairs.items():
+            if name not in properties:
+                raise ValueError(
+                    f"Capability {capability.metadata.id} has no input '{name}'. "
+                    f"Its inputs: {', '.join(sorted(properties)) or 'none'}."
+                )
+            inputs[name] = self._convert(name, raw, properties[name].get("type"))
+
+        return inputs
+
+    @staticmethod
+    def _convert(name: str, raw: str, declared: Any) -> Any:
+        """
+        The value of a flag as the type its input declares.
+        """
+        value: str = raw.strip()
+        if declared == "integer":
+            try:
+                return int(value)
+            except ValueError:
+                raise ValueError(f"Input {name} must be an integer, got '{raw}'.")
+        if declared == "boolean":
+            if value not in ("true", "false"):
+                raise ValueError(f"Input {name} must be true or false, got '{raw}'.")
+            return value == "true"
+        if declared == "object":
+            try:
+                parsed: Any = json.loads(value)
+            except ValueError:
+                raise ValueError(f"Input {name} must be a JSON object, got '{raw}'.")
+            if not isinstance(parsed, dict):
+                raise ValueError(f"Input {name} must be a JSON object, got '{raw}'.")
+            return parsed
+        if declared == "string":
+            return value
+        raise ValueError(
+            f"Input {name} declares the type {declared!r}, which cannot be given as a flag."
         )
 
     @staticmethod
@@ -131,11 +214,29 @@ class RunCapabilityCommand(CliCommandPort):
         if not isinstance(target_capability_value, Capability):
             raise ValueError("Target capability was not resolved.")
 
-        result: Dict[str, Any] = CapabilityExecutor.execute(
-            target_capability_value,
-            context,
-            StrategyParamResolver(ResolverLoader()),
-        )
+        inputs: Dict[str, Any] = self._inputs(target_capability_value)
+        # The inputs belong to this run only: what the context held before is
+        # put back, so nothing a flag gave is left in the saved context.
+        before: Dict[str, Any] = {
+            name: context.get_parameter_value(name)
+            for name in inputs
+            if context.has_parameter(name)
+        }
+        for name, value in inputs.items():
+            context.set_parameter_value(name, value)
+
+        try:
+            result: Dict[str, Any] = CapabilityExecutor.execute(
+                target_capability_value,
+                context,
+                StrategyParamResolver(ResolverLoader()),
+            )
+        finally:
+            for name in inputs:
+                if name in before:
+                    context.set_parameter_value(name, before[name])
+                else:
+                    context.delete_parameter(name)
 
         return RunCommandResponse(
             title="OntoBDC Run",

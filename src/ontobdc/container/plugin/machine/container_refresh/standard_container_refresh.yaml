@@ -121,11 +121,25 @@ statechart:
           en: "The container RO-Crate metadata is synchronized with the current container resources and is valid."
           pt-br: "Os metadados RO-Crate do container estão sincronizados com os recursos atuais e são válidos."
         transitions:
+          - target: days_links_pruned
+            guard: handler.can_transit_to(to_state = ContainerRefreshProcessStatePort.DAYS_LINKS_PRUNED)
+            action: handler.perform_state_transition(to_state = ContainerRefreshProcessStatePort.DAYS_LINKS_PRUNED)
+            contract:
+              - after: handler.validate_state_transition(from_state = ContainerRefreshProcessStatePort.CONTAINER_RO_CRATE_UPDATED, to_state = ContainerRefreshProcessStatePort.DAYS_LINKS_PRUNED)
+
+      - name: days_links_pruned
+        label:
+          en: "Days Links Pruned"
+          pt-br: "Links dos Dias Podados"
+        description:
+          en: "No day relates a document that is no longer active: every related document of a day is a file the RO-Crate still records."
+          pt-br: "Nenhum dia relaciona um documento que deixou de estar ativo: cada documento relacionado de um dia é um arquivo que o RO-Crate ainda registra."
+        transitions:
           - target: days_cataloged
             guard: handler.can_transit_to(to_state = ContainerRefreshProcessStatePort.DAYS_CATALOGED)
             action: handler.perform_state_transition(to_state = ContainerRefreshProcessStatePort.DAYS_CATALOGED)
             contract:
-              - after: handler.validate_state_transition(from_state = ContainerRefreshProcessStatePort.CONTAINER_RO_CRATE_UPDATED, to_state = ContainerRefreshProcessStatePort.DAYS_CATALOGED)
+              - after: handler.validate_state_transition(from_state = ContainerRefreshProcessStatePort.DAYS_LINKS_PRUNED, to_state = ContainerRefreshProcessStatePort.DAYS_CATALOGED)
 
       - name: days_cataloged
         label:

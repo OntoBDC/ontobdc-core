@@ -121,8 +121,28 @@ class EntityFacadeLocator:
             entity_iri=entity_iri,
             creatable=cls._declared_flag(graph, subject, cls.FACADE.isCreatable),
             commentable=cls._declared_flag(graph, subject, cls.FACADE.isCommentable),
+            discriminator=cls._discriminator(graph, subject),
             fields=sorted(fields, key=lambda declared: declared.order),
         )
+
+    @classmethod
+    def _discriminator(cls, graph: Graph, subject: URIRef) -> Optional[str]:
+        """
+        The identifier of the field whose value decides which of the other fields an entity has
+        (``facade:hasDiscriminatorField``), or None when the facade declares none.
+
+        Raises:
+            ValueError: the facade declares more than one, or one that is not one of its fields.
+        """
+        declared: List[Any] = list(graph.objects(subject, cls.FACADE.hasDiscriminatorField))
+        if not declared:
+            return None
+        if len(declared) > 1:
+            raise ValueError(f"The facade {subject} declares {len(declared)} discriminator fields, at most one is allowed.")
+        if declared[0] not in set(graph.objects(subject, cls.FACADE.hasFacadeField)):
+            raise ValueError(f"The discriminator field {declared[0]} of the facade {subject} is not one of its fields.")
+
+        return cls._required_text(graph, declared[0], cls.SCHEMA.identifier)
 
     @classmethod
     def _read_field(cls, graph: Graph, subject: URIRef) -> EntityFacadeField:

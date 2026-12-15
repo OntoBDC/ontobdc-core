@@ -69,22 +69,36 @@ class ContainerEntityStore:
                 changed or a required field would be left empty.
         """
         dataset_path, row, facade = self.locate(global_id)
-        fields: Dict[str, Any] = {field.identifier: field for field in facade.fields_of(row)}
-        changed: Dict[str, str] = {}
+        given: Dict[str, str] = {}
         name: str
         value: Any
         for name, value in changes.items():
+            if isinstance(value, (dict, list)):
+                raise ValueError(f"The field {name} takes a text, not a structure.")
+            given[name] = "" if value is None else str(value)
+
+        # The entity has the fields of its type as the changes leave it: a change of the discriminator field may bring a field in or take it out.
+        after: Dict[str, str] = {**row, **given}
+        fields: Dict[str, Any] = {field.identifier: field for field in facade.fields_of(after)}
+        changed: Dict[str, str] = {}
+        for name, text in given.items():
             field: Any = fields.get(name)
             if field is None or not EntityFieldRules.is_editable(field):
                 raise ValueError(f"The field {name} of the entity cannot be changed.")
-            if isinstance(value, (dict, list)):
-                raise ValueError(f"The field {name} takes a text, not a structure.")
-
-            text: str = "" if value is None else str(value)
             if field.required and not text.strip():
                 raise ValueError(f"The field {name} is required.")
             if text != row.get(name, ""):
                 changed[name] = text
+
+        before: set[str] = {declared.identifier for declared in facade.fields_of(row)}
+        for field in fields.values():
+            # A field the changes bring in is required to have a value, given or not.
+            if field.identifier not in before and field.required and not after.get(field.identifier, "").strip():
+                raise ValueError(f"The field {field.identifier} is required.")
+        for field in facade.fields:
+            # A field the changes take out is no longer one this entity has: it keeps no value.
+            if field.identifier in before and field.identifier not in fields and row.get(field.identifier, "").strip():
+                changed[field.identifier] = ""
 
         if changed:
             # A field the data source has never held (an annotation that was

@@ -15,6 +15,10 @@ class ActionDatesCatalogStatechart:
     FILE: str = "standard_action_dates_catalog.yaml"
 
     CAPABILITY_IDS: ClassVar[Dict[str, str]] = {
+        "days_links_pruned": (
+            "org.ontobdc.context.plugin.capability.transformation.target."
+            "days_links_pruned"
+        ),
         "days_cataloged": (
             "org.ontobdc.context.plugin.capability.transformation.target."
             "days_cataloged"

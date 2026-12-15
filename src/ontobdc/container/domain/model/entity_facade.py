@@ -41,6 +41,8 @@ class EntityFacade(BaseModel):
     entity_iri: str
     creatable: bool = False
     commentable: bool = False
+    # The identifier of the field whose value decides which of the other fields an entity has (the ones that apply to some types only); none when no field does.
+    discriminator: Optional[str] = None
     fields: List[EntityFacadeField] = Field(default_factory=list)
 
     def field(self, identifier: str) -> Optional[EntityFacadeField]:
@@ -71,6 +73,22 @@ class EntityFacade(BaseModel):
         """
         return self.field_mapped_to(RDF_TYPE)
 
+    def discriminator_field(self) -> Optional[EntityFacadeField]:
+        """
+        The field whose value decides which of the other fields an entity has, or None when the facade declares none.
+
+        Raises:
+            ValueError: the facade names a discriminator that is not one of its fields.
+        """
+        if self.discriminator is None:
+            return None
+
+        declared_field: Optional[EntityFacadeField] = self.field(self.discriminator)
+        if declared_field is None:
+            raise ValueError(f"The discriminator {self.discriminator} of the facade of <{self.entity_iri}> is not one of its fields.")
+
+        return declared_field
+
     def has_field(self, declared_field: EntityFacadeField, entity_type: str) -> bool:
         """
         Whether an entity of the type has the field: a field that belongs to
@@ -87,10 +105,10 @@ class EntityFacade(BaseModel):
     def fields_of(self, values: Dict[str, str]) -> List[EntityFacadeField]:
         """
         The fields an entity has, given its values by field. An entity that
-        says no type has the fields that belong to every entity, and no other.
+        gives no value to the discriminator field has the fields that belong to every entity, and no other.
         """
-        type_field: Optional[EntityFacadeField] = self.type_field()
-        entity_type: str = values.get(type_field.identifier, "").strip() if type_field is not None else ""
+        discriminator: Optional[EntityFacadeField] = self.discriminator_field()
+        entity_type: str = values.get(discriminator.identifier, "").strip() if discriminator is not None else ""
         return [declared_field for declared_field in self.fields if self.has_field(declared_field, entity_type)]
 
     def column_names(self) -> List[str]:

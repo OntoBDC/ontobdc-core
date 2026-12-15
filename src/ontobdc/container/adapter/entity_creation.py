@@ -14,10 +14,10 @@ class EntityCreation:
 
     @staticmethod
     def missing(facade: EntityFacade, record: Dict[str, Any]) -> List[str]:
-        """The identifiers of the required fields of the facade that the row has no value for."""
+        """The identifiers of the required fields the entity has (those that belong to its type) that the row has no value for."""
         return [
             declared.identifier
-            for declared in facade.fields
+            for declared in facade.fields_of({name: "" if value is None else str(value) for name, value in record.items()})
             if declared.required
             and (record.get(declared.identifier) is None or not str(record.get(declared.identifier)).strip())
         ]

@@ -207,6 +207,22 @@ class CapabilityLoader(PluginLoader):
         return None
 
     @staticmethod
+    def addon_declares(addon: Path, id: str) -> bool:
+        """
+        Whether a capability of the addon folder declares the id, read from the source of its ``plugin/capability``
+        without importing anything.
+        """
+        directory: Path = addon / AddonPackage.CODE_FOLDER / 'plugin' / 'capability'
+        for source in sorted(directory.rglob('*.py')):
+            if '__pycache__' in source.parts:
+                continue
+            tree = ast.parse(source.read_text(encoding='utf-8'), filename=str(source))
+            if any(isinstance(node, ast.Constant) and node.value == id for node in ast.walk(tree)):
+                return True
+
+        return False
+
+    @staticmethod
     def _declared_in(module_name, id):
         """The capability class the module declares with the id, or none."""
         # Import failures of a requested capability must propagate.

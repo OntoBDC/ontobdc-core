@@ -1,5 +1,6 @@
 from typing import Any, Optional, Tuple
 
+from ontobdc.shared.adapter.addon_package import AddonPackage
 from ontobdc.shared.adapter.loader import CapabilityLoader
 from ontobdc.cli.domain.port.context import CliContextPort, CliContextStrategyPort
 from ontobdc.shared.adapter.capability import Capability
@@ -52,6 +53,8 @@ class CapabilityIdStrategy(CliContextStrategyPort, RootPackagesAwarePort):
         if not capability_id:
             raise ValueError("Capability id cannot be empty.")
 
+        # The addons the process was started with are made importable here, for the capability that is run.
+        AddonPackage.from_environment()
         capability_type: Any = self._capability_loader().get(capability_id)
         if capability_type is None:
             raise ValueError(f"Capability not found: {capability_id}")

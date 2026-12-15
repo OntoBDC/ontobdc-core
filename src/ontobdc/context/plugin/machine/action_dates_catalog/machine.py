@@ -38,9 +38,9 @@ class ActionDatesCatalogStateTransitionHandler(ActionDatesCatalogStateTransition
     """
     Drive the statechart that catalogs the dates of the actions in a container.
 
-    The only state after the initial one is terminal, and nothing on disk says it was reached:
-    a day that exists does not mean the files of its date are all related to it. So the
-    machine always performs it, and counts it only if it has just been performed.
+    Nothing on disk says a state after the initial one was reached: a day that exists does not
+    mean the files of its date are all related to it, nor that it relates no file that is gone.
+    So the machine always performs them, and counts one only if it has just been performed.
     """
 
     STATE_CONTEXT_NAME: str = "ActionDatesCatalogProcessStatePort"
@@ -83,12 +83,13 @@ class ActionDatesCatalogStateTransitionHandler(ActionDatesCatalogStateTransition
             f"Action dates catalog transition: {self.current_state.value} -> {to_state.value}",
         )
         capability: CapabilityPort = _load_state_capability(self._capability_loader, to_state)
-        self._result = CapabilityExecutor.execute(capability, self._context)
+        result: Dict[str, Any] = CapabilityExecutor.execute(capability, self._context)
+        self._result.update(result)
         ActionDatesCatalogEtlEvent.write(
             Path(RequiredParameter.of(self._context, "container_path")).expanduser().resolve(),
             str(RequiredParameter.of(self._context, "procedure_iri")),
             to_state,
-            self._result,
+            result,
         )
         self._last_performed_state = to_state
 
@@ -122,6 +123,7 @@ class ActionDatesCatalogStateTransitionHandler(ActionDatesCatalogStateTransition
             raise
 
         content: Dict[str, Any] = {
+            "pruned": self._result["pruned"],
             "created": self._result["created"],
             "updated": self._result["updated"],
             "current_state": self.current_state.value,
@@ -131,6 +133,6 @@ class ActionDatesCatalogStateTransitionHandler(ActionDatesCatalogStateTransition
 
         return CommandResponse(
             title="Days Cataloged",
-            description="Each date of the files of the container has its day, with the files related to it.",
+            description="No day relates a file that is gone, and each date of the files of the container has its day, with the files related to it.",
             content=content,
         )

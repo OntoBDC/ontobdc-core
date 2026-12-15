@@ -95,6 +95,67 @@ class DaysCatalogedCapability(TransactionCapability):
 
         return all(date in existing and set(iris) <= existing[date][1] for date, iris in documents.items())
 
+    @classmethod
+    def is_pruned(cls, context: CliContextPort) -> bool:
+        """
+        Whether no day relates a document that is no longer active: what pruning would leave, so it would change
+        nothing. It only reads.
+        """
+        container_path: Path
+        repository: EntityRepositoryPort
+        day_iri: str
+        container_path, repository, day_iri = cls._targets(context)
+
+        return not cls._inactive_links(container_path, repository, day_iri)
+
+    def prune(self, context: CliContextPort) -> List[str]:
+        """
+        Takes from each day the documents that are no longer active: the ones the RO-Crate does not record as files
+        of the container any more, because they were moved, renamed or deleted. The day stays, with the documents
+        that are still active, since it can have tags, comments and related entities of its own. Returns the global
+        ids of the days that changed.
+        """
+        container_path: Path
+        repository: EntityRepositoryPort
+        day_iri: str
+        container_path, repository, day_iri = self._targets(context)
+        store: ContainerEntityStore = ContainerEntityStore(repository, container_path)
+
+        pruned: List[str] = []
+        global_id: str
+        related: Set[str]
+        inactive: Set[str]
+        for global_id, (related, inactive) in sorted(self._inactive_links(container_path, repository, day_iri).items()):
+            store.update(global_id, {self.RELATED_FIELD: self.SEPARATOR.join(sorted(related - inactive))})
+            pruned.append(global_id)
+
+        return pruned
+
+    @classmethod
+    def _inactive_links(
+        cls,
+        container_path: Path,
+        repository: EntityRepositoryPort,
+        day_iri: str,
+    ) -> Dict[str, Tuple[Set[str], Set[str]]]:
+        """
+        By global id, the days that relate documents that are no longer active: the documents each relates, and the
+        ones among them that are not. A document is active when the RO-Crate records its file, on any date, and has
+        not marked it as missing.
+        """
+        active: Set[str] = {
+            iri for iris in cls._documents_by_date(container_path).values() for iri in iris
+        }
+        days: Dict[str, Tuple[Set[str], Set[str]]] = {}
+        global_id: str
+        related: Set[str]
+        for global_id, related in cls._existing_days(container_path, repository, day_iri).values():
+            inactive: Set[str] = related - active
+            if inactive:
+                days[global_id] = (related, inactive)
+
+        return days
+
     def execute(self, context: CliContextPort) -> Dict[str, Any]:
         container_path: Path
         repository: EntityRepositoryPort

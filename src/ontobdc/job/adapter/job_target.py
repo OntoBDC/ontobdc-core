@@ -47,10 +47,12 @@ class JobTarget:
             statechart: Optional[Path] = FsmIdLocator.addon_statechart(addon, target_id)
             if statechart is not None:
                 return cls(id=target_id, kind="fsm", argv=("run", "--fsm", str(statechart)), addon=str(addon))
+            if CapabilityLoader.addon_declares(addon, target_id):
+                return cls(id=target_id, kind="capability", argv=("run", "--capability", target_id), addon=str(addon))
 
         raise LookupError(
             f"No machine and no capability has the id {target_id}, and none of the addons installed in the storage "
-            f"({', '.join(addon.name for addon in addons) or 'none'}) has a machine with that id (a machine of the addon "
+            f"({', '.join(addon.name for addon in addons) or 'none'}) has a machine or a capability with that id (a machine of the addon "
             "NAME is <NAME>.plugin.machine.<folder of the machine>). Install the addon with `ontobdc init --addon "
             "<folder or address>`."
         )

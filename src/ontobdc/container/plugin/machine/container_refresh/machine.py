@@ -47,6 +47,9 @@ from ontobdc.container.plugin.capability.transformation.container_cleaned import
 from ontobdc.container.plugin.capability.transformation.days_cataloged import (
     ContainerDaysCatalogedCapability,
 )
+from ontobdc.container.plugin.capability.transformation.days_links_pruned import (
+    ContainerDaysLinksPrunedCapability,
+)
 from ontobdc.container.plugin.check.is_container_datapackage_updated.check import (
     evaluate as evaluate_container_datapackage_updated,
 )
@@ -173,6 +176,9 @@ class ContainerRefreshStateEvaluatorAdapter(ContainerRefreshStateEvaluatorPort):
                 )
                 == 0
             )
+
+        if state_name == "days_links_pruned":
+            return ContainerDaysLinksPrunedCapability.is_pruned(context)
 
         if state_name == "days_cataloged":
             return ContainerDaysCatalogedCapability.is_cataloged(context)

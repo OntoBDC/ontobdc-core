@@ -12,6 +12,7 @@ class ActionDatesCatalogProcessState(ActionDatesCatalogProcessStatePort):
     """
 
     UNDEFINED = "__undefined__"
+    DAYS_LINKS_PRUNED = "__days_links_pruned__"
     DAYS_CATALOGED = "__days_cataloged__"
 
     def __init__(self, _: str) -> None:
