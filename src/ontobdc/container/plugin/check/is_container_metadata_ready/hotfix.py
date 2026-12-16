@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
@@ -10,6 +10,9 @@ from rdflib.namespace import DCTERMS, PROV, RDF, XSD
 from ontobdc.shared.domain.vocabulary import CT, OBDC
 from ontobdc.storage.adapter.bootstrap import StorageBootstrap
 from ontobdc.storage.adapter.identifier import ContainerIdentifier
+
+
+GENERATED_DESCRIPTION_PREFIX: str = "Local storage container at "
 
 
 def _resolve_path(path_value: Optional[str]) -> Optional[Path]:
@@ -145,7 +148,7 @@ def _ensure_semantic_metadata(
         container_graph.remove((container_ref, DCTERMS.title, None))
         container_graph.remove((container_ref, CT.description, None))
 
-    if not any(container_graph.objects(container_ref, DCTERMS.title)):
+    if len(list(container_graph.objects(container_ref, DCTERMS.title))) == 0:
         container_graph.add(
             (
                 container_ref,
@@ -154,19 +157,27 @@ def _ensure_semantic_metadata(
             )
         )
 
-    if not any(container_graph.objects(container_ref, CT.description)):
+    descriptions: List[object] = list(container_graph.objects(container_ref, CT.description))
+    if len(descriptions) > 1:
+        # An empty description used to be taken for a missing one, and the one made here was added beside it.
+        # The container states one description: the one it was given, not the one made here.
+        for description in descriptions:
+            if str(description).startswith(GENERATED_DESCRIPTION_PREFIX):
+                container_graph.remove((container_ref, CT.description, description))
+
+    if len(list(container_graph.objects(container_ref, CT.description))) == 0:
         container_graph.add(
             (
                 container_ref,
                 CT.description,
                 Literal(
-                    f"Local storage container at {container_title}",
+                    f"{GENERATED_DESCRIPTION_PREFIX}{container_title}",
                     lang="en",
                 ),
             )
         )
 
-    if not any(container_graph.objects(container_ref, CT.creationDate)):
+    if len(list(container_graph.objects(container_ref, CT.creationDate))) == 0:
         container_graph.add(
             (
                 container_ref,

@@ -41,14 +41,19 @@ def _resolve_single_container_subject(container_graph: Graph) -> Optional[URIRef
     return subjects[0]
 
 
-def _get_single_object(container_graph: Graph, subject: URIRef, predicate: URIRef) -> Optional[object]:
+def _get_single_object(
+    container_graph: Graph,
+    subject: URIRef,
+    predicate: URIRef,
+    may_be_empty: bool = False,
+) -> Optional[object]:
     values: List[object] = list(container_graph.objects(subject, predicate))
     if len(values) != 1:
         return None
 
     value: object = values[0]
     if isinstance(value, Literal):
-        if not str(value).strip():
+        if not may_be_empty and not str(value).strip():
             return None
     if isinstance(value, URIRef):
         if not str(value).strip():
@@ -69,7 +74,7 @@ def _extract_required_triples(
     identifier_obj: Optional[object] = _get_single_object(container_graph, subject, DCTERMS.identifier)
     title_obj: Optional[object] = _get_single_object(container_graph, subject, DCTERMS.title)
     created_obj: Optional[object] = _get_single_object(container_graph, subject, CT.creationDate)
-    description_obj: Optional[object] = _get_single_object(container_graph, subject, CT.description)
+    description_obj: Optional[object] = _get_single_object(container_graph, subject, CT.description, may_be_empty=True)
 
     if not isinstance(identifier_obj, Literal):
         return None

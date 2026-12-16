@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import List, Optional
 
-from rdflib import Graph, URIRef
+from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import DCTERMS, PROV, RDF
 
 from ontobdc.shared.domain.vocabulary import CT, OBDC
@@ -60,6 +60,12 @@ def _has_required_value(container_graph: Graph, subject: URIRef, predicate: URIR
         if str(obj).strip()
     ]
     return len(values) > 0
+
+
+def _has_single_literal(container_graph: Graph, subject: URIRef, predicate: URIRef) -> bool:
+    """A value the container must state once, which can be empty: a container may have no description."""
+    values: List[object] = list(container_graph.objects(subject, predicate))
+    return len(values) == 1 and isinstance(values[0], Literal)
 
 
 def _states_no_location(container_graph: Graph) -> bool:
@@ -121,7 +127,7 @@ def main(
     if not _has_required_value(container_graph, container_subject, DCTERMS.title):
         return 1
 
-    if not _has_required_value(container_graph, container_subject, CT.description):
+    if not _has_single_literal(container_graph, container_subject, CT.description):
         return 1
 
     if not _has_required_value(container_graph, container_subject, CT.creationDate):
