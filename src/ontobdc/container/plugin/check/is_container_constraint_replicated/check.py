@@ -13,12 +13,12 @@ def main(
     Zero when the container holds the constraints the config body declares, or when there is no body to
     compare with; one when it does not; two when the body cannot be read.
     """
-    del container_path
-    if not root_path:
+    del root_path
+    if not container_path:
         return 2
 
     try:
-        replicated: bool = ConstraintReplication.is_replicated(root_path, config)
+        replicated: bool = ConstraintReplication.is_replicated(container_path, config)
     except ValueError as error:
         if print_log is not None:
             print_log("ERROR", "Check Container Constraints Replicated", str(error))

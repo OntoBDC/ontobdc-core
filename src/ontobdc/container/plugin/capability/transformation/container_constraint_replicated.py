@@ -39,7 +39,7 @@ class ContainerConstraintReplicatedCapability(TransactionCapability):
 
     def execute(self, context: CliContextPort) -> Dict[str, Any]:
         written: bool = ConstraintReplication.replicate(
-            str(context.root_path),
+            str(RequiredParameter.of(context, "container_path")),
             RequiredParameter.optional(context, "config"),
         )
 
