@@ -67,14 +67,16 @@ class FsmHandlerLocator:
 
     @classmethod
     def _statechart(cls, fsm: str) -> Path:
+        # The folder is resolved, not the file: in an editable install the file may be a link to the source tree, and
+        # the package of the machine is the one of the folder the file is in.
         path: Path = Path(fsm).expanduser()
         if path.is_file():
-            return path.resolve()
+            return path.parent.resolve() / path.name
         if not path.is_absolute():
             for entry in sys.path:
                 candidate: Path = Path(entry or ".") / path
                 if candidate.is_file():
-                    return candidate.resolve()
+                    return candidate.parent.resolve() / candidate.name
         raise FileNotFoundError(f"{fsm} is not a statechart file.")
 
     @classmethod

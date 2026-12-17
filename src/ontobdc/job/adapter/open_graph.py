@@ -1,9 +1,11 @@
 import importlib.util
+import json
+from importlib.metadata import PackageNotFoundError, distribution, packages_distributions
 from pathlib import Path, PurePosixPath
-from typing import BinaryIO, ClassVar, Dict, Tuple
+from typing import Any, BinaryIO, ClassVar, Dict, List, Optional, Tuple
 from urllib.error import URLError
 from urllib.parse import ParseResult, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import Request, url2pathname, urlopen
 
 from rdflib import Graph
 from rdflib.util import guess_format
@@ -13,7 +15,10 @@ class OpenGraph:
     """
     Reads an RDF graph from a public http or https address, from a local filesystem path, or from a file of an
     installed Python package, given as ``package:<package>/<path in the package>`` (``package:infobim/project/ontology/job.ttl``):
-    the graph that comes with the package the machine is in, whatever the folder it is installed in.
+    the graph that comes with the package the machine is in, whatever the folder it is installed in. A file that is not
+    in the folder of the installed package is looked for in the folder of the project of an editable install, where
+    the package keeps the folders that sit beside its sources (``package:ontobdc_dev/ontology/job.ttl`` is the
+    ``ontology/job.ttl`` of the clone of ontobdc-dev).
 
     A graph that cannot be opened, is not RDF, or holds no triple is an error.
     """
@@ -70,7 +75,38 @@ class OpenGraph:
         if spec is None or not spec.submodule_search_locations:
             raise ValueError(f"{source} is not an open graph: the package {package} is not installed.")
 
-        return Path(next(iter(spec.submodule_search_locations)), *parts)
+        installed: Path = Path(next(iter(spec.submodule_search_locations)), *parts)
+        if installed.exists():
+            return installed
+        project: Optional[Path] = cls._editable_project(package)
+        if project is not None and Path(project, *parts).exists():
+            return Path(project, *parts)
+
+        return installed
+
+    @staticmethod
+    def _editable_project(package: str) -> Optional[Path]:
+        """
+        The folder of the project an editable install of the package was made from, which the ``direct_url.json`` of
+        its distribution names (PEP 610); None when the package is not installed as editable.
+        """
+        # An install that only adds a folder to the path (a .pth) records no file of the package: its distribution is
+        # then the one named as the package.
+        names: List[str] = packages_distributions().get(package) or [package]
+        name: str
+        for name in names:
+            try:
+                recorded: Optional[str] = distribution(name).read_text("direct_url.json")
+            except PackageNotFoundError:
+                continue
+            if not recorded:
+                continue
+            direct_url: Any = json.loads(recorded)
+            url: str = str(direct_url.get("url", ""))
+            if direct_url.get("dir_info", {}).get("editable") and url.startswith("file:"):
+                return Path(url2pathname(urlparse(url).path))
+
+        return None
 
     @classmethod
     def _load_url(cls, url: str, parsed: ParseResult) -> Graph:

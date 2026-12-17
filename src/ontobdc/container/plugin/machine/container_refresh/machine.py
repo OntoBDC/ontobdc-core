@@ -214,6 +214,7 @@ class ContainerRefreshStateTransitionHandler(
         )
         self._active_state: Optional[ContainerRefreshProcessStatePort] = None
         self._last_transition_state: Optional[ContainerRefreshProcessStatePort] = None
+        self._observed: Optional[ContainerRefreshProcessStatePort] = None
 
     @property
     def current_state(self) -> ContainerRefreshProcessStatePort:
@@ -224,7 +225,14 @@ class ContainerRefreshStateTransitionHandler(
 
     @property
     def observed_state(self) -> ContainerRefreshProcessStatePort:
-        return self._state_evaluator.evaluate(self._context)
+        """
+        The state the container is in. Reading it looks at every file of the container, so it is read once and kept
+        until a capability changes the container: the state machine asks for it at each step, and nothing
+        changes the container between two steps that ran no capability.
+        """
+        if self._observed is None:
+            self._observed = self._state_evaluator.evaluate(self._context)
+        return self._observed
 
     def can_transit_to(
         self,
@@ -272,11 +280,14 @@ class ContainerRefreshStateTransitionHandler(
 
             capability = capability_type()
 
+        # The capability changes the container, so what was seen of it no longer holds, whether it works or not.
+        self._observed = None
         CapabilityExecutor.execute(
             capability,
             self._context,
             StrategyParamResolver(ResolverLoader()),
         )
+        self._observed = None
         self._last_transition_state = to_state
 
     @classmethod
