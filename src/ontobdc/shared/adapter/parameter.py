@@ -1,6 +1,7 @@
 from typing import Any, Optional
 
 from ontobdc.cli.domain.port.context import CliContextPort
+from ontobdc.shared.domain.exception.parameter import RequiredParameterMissingError
 
 
 class RequiredParameter:
@@ -30,10 +31,7 @@ class RequiredParameter:
             reason: Optional[str] = RequiredParameter.optional(context, f"{name}{RequiredParameter.UNRESOLVED_SUFFIX}")
             if reason is not None:
                 raise ValueError(reason)
-            raise ValueError(
-                f"Required parameter is missing from the command context: "
-                f"{name}"
-            )
+            raise RequiredParameterMissingError(name)
 
         return value
 

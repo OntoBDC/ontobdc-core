@@ -79,11 +79,13 @@ These flags are stripped before command routing, so they can be added to any com
 | `ontobdc container --usage [--container <id-or-path>]` | File count and size, in total and by type. |
 | `ontobdc container --update <source> [--container <id-or-path>]` | Write container metadata. `<source>` is a `.json` file, a one-row `.csv` file, a JSON object, or `key=value` assignments separated by commas. |
 | `ontobdc container --attach [--container-path <path>\|--container <path>] [--config <yaml-or-json>]` | Register an existing container on this storage root, then refresh it. Without a path, the current directory is the container. |
+| `ontobdc container --scan [--root <folder>]` | Scans a tree of folders (the current directory by default) for containers, registered or not, and answers each one's name, description and path relative to the root. A container that cannot be read is answered apart. |
 | `ontobdc container --delete <id>` | Unregister a container. Files stay. |
 | `ontobdc container --reconcile [--container <id-or-path>]` | List files the RO-Crate names that are missing on disk, and files of the same name elsewhere, and record the current state in the crate history. |
 | `ontobdc container --remote <http(s)-url>` | Download a remote `.obdc` file into the current directory. An existing file of the same name is not overwritten. |
 | `ontobdc container --create-dataset <title> [--container <id-or-path>]` | Create a dataset. The title must contain a letter or a digit; the folder name is the slug. |
 | `ontobdc container --delete-dataset <name> [--container <id-or-path>] [--purge]` | Unregister a dataset. `--purge` also deletes its folder. |
+| `ontobdc container --attach-dataset <folder> [--container <id-or-path>]` | Register a folder of the container that carries a dataset's metadata (for example one copied from another container), make the dataset the container's own, then refresh. The refresh warns about datasets it finds and does not register. |
 | `ontobdc container --add-triple '<subject>;<predicate>;<object>' [--container <id-or-path>]` | Append one triple to `container.ttl`. |
 | `ontobdc container --triple '<subject>[;<predicate>]' [--container <id-or-path>]` | List what `container.ttl` says about a subject. |
 | `ontobdc container --entity [--container <id-or-path>]` | List the entity types kept in the container. |

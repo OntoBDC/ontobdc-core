@@ -43,6 +43,30 @@ class CommandSuggestionAdapter(CommandSuggestionPort):
         self._executable_aliases: Tuple[str, ...] = executable_aliases
         self._logger: LogRepositoryPort = logger or NullLogRepository()
 
+    @property
+    def executable(self) -> str:
+        return self._executable
+
+    def usage(self, command_args: List[str]) -> List[str]:
+        """
+        Return the forms the component named by the first argument answers to,
+        those with a flag the user typed alone when there are any.
+        """
+        typed_shape: List[str] = self._shape_of(command_args)
+        if not typed_shape:
+            return []
+
+        component_paths: List[List[str]] = [
+            path for path in self._catalogue() if path and path[0] == typed_shape[0]
+        ]
+        typed_flags: List[str] = [token for token in typed_shape[1:] if token.startswith("-")]
+        matching_paths: List[List[str]] = [
+            path for path in component_paths if any(flag in path for flag in typed_flags)
+        ]
+        selected_paths: List[List[str]] = matching_paths if matching_paths else component_paths
+
+        return [self._as_invocation(path) for path in selected_paths]
+
     def suggest(self, command_args: List[str]) -> List[str]:
         """
         Return the commands closest to the given arguments, best first.

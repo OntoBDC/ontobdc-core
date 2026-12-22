@@ -16,6 +16,7 @@ from ontobdc.shared.adapter.resolver import StrategyParamResolver
 from ontobdc.shared.adapter.capability import CapabilityExecutor
 from ontobdc.shared.adapter.statechart import StatechartLocator
 from ontobdc.storage.adapter.bootstrap import StorageBootstrap
+from ontobdc.container.adapter.dataset import RegisteredDatasets
 from ontobdc.cli.domain.response.command import (
     CommandResponse,
     ExceptionCommandResponse,
@@ -433,18 +434,32 @@ class ContainerRefreshStateTransitionHandler(
                 },
             )
 
+        description: str = (
+            "The container was cleaned, its Data Package and "
+            "RO-Crate metadata were updated and the days of its files were cataloged."
+        )
+        content: Dict[str, Any] = {
+            "container_id": str(self._context.get_parameter_value("container_id")),
+            "path": str(self._target_path),
+            "current_state": self.current_state.value,
+            "visited_states": visited_states,
+        }
+        unregistered: List[str] = [
+            path.relative_to(Path(self._target_path).expanduser().resolve()).as_posix()
+            for path in RegisteredDatasets.unregistered(Path(self._target_path))
+        ]
+        if unregistered:
+            content["unregistered_datasets"] = unregistered
+            description = (
+                f"{description} The container holds {len(unregistered)} dataset(s) it does not register, and they "
+                f"were left out: {', '.join(unregistered)}. Register one with --attach-dataset."
+            )
+
         return CommandResponse(
             title="Storage Container Updated",
-            description=(
-                "The container was cleaned, its Data Package and "
-                "RO-Crate metadata were updated and the days of its files were cataloged."
-            ),
-            content={
-                "container_id": str(self._context.get_parameter_value("container_id")),
-                "path": str(self._target_path),
-                "current_state": self.current_state.value,
-                "visited_states": visited_states,
-            },
+            description=description,
+            content=content,
+            severity="WARNING" if unregistered else None,
         )
 
     def bind_active_state(

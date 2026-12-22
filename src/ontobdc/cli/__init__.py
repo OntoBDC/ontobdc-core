@@ -109,6 +109,11 @@ def main() -> None:
             global_argument_parser.consume_log_level(incoming_args)
         )
 
+        # ``<component> <flags...> --help`` is the help of the component.
+        sanitized_incoming_args = global_argument_parser.narrow_help_request(
+            sanitized_incoming_args
+        )
+
         # Apply an explicit threshold before exposing the logger through the
         # global broker. When --log-level is omitted, the repository keeps
         # LogLevelPolicy.DEFAULT (NOTICE).
@@ -195,7 +200,10 @@ def main() -> None:
 
         # Convert every uncaught CLI failure into the standard command-response
         # model so all renderer modes share the same error presentation path.
-        loader: ExceptionCommandResponseLoader = ExceptionCommandResponseLoader(e)
+        loader: ExceptionCommandResponseLoader = ExceptionCommandResponseLoader(
+            e,
+            wrap_to_terminal=safe_render_type != "json",
+        )
         response: CommandResponse = loader.get()
 
         # Respect --silent for failures as well; otherwise render the normalized
@@ -285,9 +293,49 @@ class CliParameterValidationOrchestrator:
             raise CliCommandArgumentException(
                 f"Invalid command arguments: {incoming_args}",
                 command_args=incoming_args,
+                unset_flags=self.resolve_unset_flags(cli_command_run, context),
             )
 
         return True
+
+    def resolve_unset_flags(
+        self,
+        cli_command_run: CliCommandPort,
+        context: CliContextPort,
+    ) -> List[str]:
+        """Return the valued flags the command declares whose parameter is
+        still unset after binding, so a rejected invocation can say what it
+        may be missing: a flag the user did not give and no parameter
+        strategy could derive from the environment.
+        """
+        metadata: Optional[Any] = getattr(cli_command_run, "METADATA", None)
+        arguments: Any = getattr(metadata, "arguments", [])
+        if not isinstance(arguments, list):
+            return []
+
+        unset_flags: List[str] = []
+        argument_definition: Any
+        for argument_definition in arguments:
+            if not isinstance(argument_definition, dict):
+                continue
+            if not bool(argument_definition.get("valued", False)):
+                continue
+
+            accepts: Any = argument_definition.get("accepts", [])
+            flags: List[str] = [
+                flag for flag in accepts
+                if isinstance(accepts, list) and isinstance(flag, str) and flag.startswith("--")
+            ]
+            if not flags:
+                continue
+
+            parameter_name: str = str(
+                argument_definition.get("parameter") or flags[0][2:].replace("-", "_")
+            )
+            if context.get_parameter_value(parameter_name) is None:
+                unset_flags.append(flags[0])
+
+        return unset_flags
 
     def apply_explicit_parameter_values(
         self,

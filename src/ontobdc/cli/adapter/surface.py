@@ -1,11 +1,17 @@
 from __future__ import annotations
 
+from io import StringIO
 from typing import Any, Dict, List, Optional, Tuple, Type
 
-from ontobdc.shared.adapter.surface.box import SurfaceBox
+from rich import box as rich_box
+from rich.color import Color
+from rich.console import Console
+from rich.panel import Panel
+from rich.style import Style
+from rich.text import Text
+
 from ontobdc.cli.component.tile.markdown import MarkdownBodyTile
 from ontobdc.shared.adapter.terminal_text import TerminalTextMetrics
-from ontobdc.shared.adapter.terminal_color import TerminalColor
 from ontobdc.shared.adapter.surface.palette import SurfacePalette
 from ontobdc.shared.domain.port.component import ComponentPort, TerminalTileRenderable
 from ontobdc.shared.adapter.surface.selector import DefaultSurfaceLayoutSelector
@@ -52,8 +58,6 @@ class TerminalSurfaceRenderer:
     renderer — no architecture was replaced, only the framing math and
     region-to-band mapping changed to the HTML-like UX layout.
     """
-
-    _BOX: Dict[str, str] = SurfaceBox.CHARS
 
     _PALETTE: Dict[str, Tuple[int, int, int]] = SurfacePalette.THEMES
 
@@ -325,6 +329,7 @@ class TerminalSurfaceRenderer:
         candidates: Optional[List[SurfaceDefinition]] = None,
         renderer: Optional["TerminalSurfaceRenderer"] = None,
         body_markdown: Optional[str] = None,
+        operation_tile: Optional[Any] = None,
     ) -> str:
         if capacity is None:
             capacity = cls._default_capacity()
@@ -341,6 +346,7 @@ class TerminalSurfaceRenderer:
                 body_markdown,
                 theme=active_renderer._theme_key,
                 capacity=capacity,
+                operation_tile=operation_tile,
             )
         return active_renderer.render(surface, capacity=capacity)
 
@@ -469,281 +475,85 @@ class TerminalSurfaceRenderer:
         content_lines: List[str],
         pinned_tiles: List[Tuple[RegionDefinition, List[str]]],
     ) -> str:
-        B = self._BOX
-        inner_width: int = max(4, total_width - 2)
+        """Frame the surface in a Rich rounded panel.
 
-        top_line_parts: List[str] = [B["h"]] * inner_width
-        bottom_line_parts: List[str] = [B["h"]] * inner_width
+        A tile of the operation region (the logo) is the title of the panel,
+        set into its top border, and a tile of the pinned region is its
+        subtitle, set into its bottom border. A tile of more than one line
+        cannot be a title, so its lines stay in the panel, above the content
+        for the operation region and below it for the pinned region.
+        """
+        title: Optional[Text] = None
+        above: List[str] = []
+        for _region, tile_lines in operation_tiles:
+            if len(tile_lines) == 1 and title is None:
+                title = self._chrome_text(tile_lines[0])
+            else:
+                above.extend(tile_lines)
 
-        # (align, inner_pad, left_margin, right_margin)
-        # - inner_pad: whitespace "breathing" chars added inside the cutout,
-        #   before and after every tile line (>=1 requested for logo).
-        # - left/right_margin: box-line chars (`─`) left untouched between the
-        #   cutout cluster and the left/right frame corner (2 requested on the
-        #   right side of the top operation bar).
-        CutoutMeta = Tuple[int, List[str], bool]  # start_col, padded_lines, divider_on_right
+        subtitle: Optional[Text] = None
+        below: List[str] = []
+        for _region, tile_lines in pinned_tiles:
+            if len(tile_lines) == 1 and subtitle is None:
+                subtitle = self._chrome_text(tile_lines[0])
+            else:
+                below.extend(tile_lines)
 
-        def open_cutouts(
-            tile_list: List[Tuple[RegionDefinition, List[str]]],
-            *,
-            line_parts: List[str],
-            align: str = "left",
-            inner_pad: int = 0,
-            left_margin: int = 0,
-            right_margin: int = 0,
-        ) -> List[CutoutMeta]:
-            if not tile_list:
-                return []
+        rows: List[str] = list(above)
+        if operation_tiles:
+            # One empty line under the operation chrome so the content does
+            # not feel glued to the logo.
+            rows.append("")
+        rows.extend(content_lines or [""])
+        rows.extend(below)
 
-            tile_bundles: List[Tuple[List[str], int]] = []  # (padded_lines, padded_w)
-            for _region, raw_lines in tile_list:
-                visible_widths: List[int] = [self._visible_length(line) for line in raw_lines]
-                tile_content_w: int = max(1, max(visible_widths) if visible_widths else 1)
-                padded_w: int = tile_content_w + inner_pad + inner_pad
-                left_pad: str = " " * inner_pad
-                right_pad: str = " " * inner_pad
-                padded_lines: List[str] = []
-                for ln in raw_lines:
-                    visible = self._visible_length(ln)
-                    fill: str = " " * max(0, tile_content_w - visible)
-                    padded_lines.append(left_pad + ln + fill + right_pad)
-                tile_bundles.append((padded_lines, padded_w))
+        body: Text = Text("\n").join(Text.from_ansi(row) for row in rows)
+        body.no_wrap = True
+        body.overflow = "crop"
 
-            n_tiles: int = len(tile_bundles)
-            total_padded: int = sum(w for _l, w in tile_bundles) + max(0, n_tiles - 1)  # + divider between
-
-            if align == "right":
-                # Place from the rightmost tile (first in list = rightmost visually)
-                # walking leftwards; keep `right_margin` box-line chars before the frame corner.
-                cursor_end: int = inner_width - right_margin  # first cell to the RIGHT of the rightmost cutout end
-                cutouts: List[CutoutMeta] = []
-                for idx, (padded_lines, padded_w) in enumerate(tile_bundles):
-                    start: int = cursor_end - padded_w
-                    if start < left_margin:
-                        break
-                    end: int = cursor_end
-                    for i in range(start, end):
-                        line_parts[i] = " "
-                    # Divider `│` on the RIGHT side of this cutout?
-                    # For right-aligned clusters the RIGHTMOST tile (idx 0) has
-                    # no divider; the others (to its left) do.
-                    divider_on_right: bool = idx > 0
-                    cutouts.append((start, padded_lines, divider_on_right))
-                    cursor_end = start - (1 if idx + 1 < n_tiles else 0)
-                # We built the list right→left, but render it left→right in the
-                # merge step (so start_cols grow). Reverse.
-                cutouts.reverse()
-                return cutouts
-
-            # Left-to-right flow
-            cursor: int = left_margin
-            cutouts = []
-            for idx, (padded_lines, padded_w) in enumerate(tile_bundles):
-                start = cursor
-                end = min(inner_width - right_margin, start + padded_w)
-                if end <= start:
-                    break
-                for i in range(start, end):
-                    line_parts[i] = " "
-                # Divider only between tiles, never after the last one.
-                divider_on_right = idx + 1 < n_tiles
-                cutouts.append((start, padded_lines, divider_on_right))
-                cursor = end + (1 if divider_on_right else 0)
-            return cutouts
-
-        ops_cutouts: List[Tuple[int, List[str], bool]] = open_cutouts(
-            operation_tiles,
-            line_parts=top_line_parts,
-            align="left",
-            inner_pad=1,
-            left_margin=2,
+        panel: Panel = Panel(
+            body,
+            title=title,
+            title_align="left",
+            subtitle=subtitle,
+            subtitle_align="left",
+            box=rich_box.ROUNDED,
+            border_style=self._border_style(),
+            padding=(0, 1),
+            width=total_width,
         )
-
-        top_line: str = self._color_border(
-            B["tl"] + "".join(top_line_parts) + B["tr"]
+        buffer: StringIO = StringIO()
+        console: Console = Console(
+            file=buffer,
+            width=total_width,
+            force_terminal=self._color,
+            color_system="truecolor" if self._color else None,
+            legacy_windows=False,
         )
+        console.print(panel, end="")
 
-        body_padded: List[str] = []
-        for raw in content_lines or [""]:
-            body_padded.append(
-                self._color_border(B["v"])
-                + self._inner_pad_line(raw, total_width, framed=True)
-                + self._color_border(B["v"])
-            )
+        return f"\n{buffer.getvalue()}\n\n"
 
-        pinned_cutouts: List[Tuple[int, List[str], bool]] = open_cutouts(
-            pinned_tiles,
-            line_parts=bottom_line_parts,
-            align="left",
-            inner_pad=1,
-            left_margin=1,
-        )
-        bottom_line: str = self._color_border(
-            B["bl"] + "".join(bottom_line_parts) + B["br"]
-        )
+    @staticmethod
+    def _chrome_text(line: str) -> Text:
+        """A tile line set into the border, in its own colours.
 
-        header_lines: List[str] = []
-        if ops_cutouts:
-            merged = self._merge_cutout_header(
-                border_line=top_line,
-                cutouts=ops_cutouts,
-                inner_width=inner_width,
-            )
-            header_lines.extend(merged)
-        else:
-            header_lines.append(top_line)
+        Rich paints a title in the colour of the border unless the text says
+        otherwise, so the parts of the tile that carry no colour (the "Onto"
+        of the logo) are given the terminal's own foreground, as the tile
+        means them, and the parts that do carry one keep it.
+        """
+        text: Text = Text.from_ansi(line.strip())
+        text.stylize_before(Style(color=Color.default()))
 
-        # Vertical breathing room: one empty body line under the operation
-        # chrome so the content does not feel glued to the logo cutout.
-        if ops_cutouts:
-            empty_body_line = (
-                self._color_border(B["v"])
-                + self._inner_pad_line("", total_width, framed=True)
-                + self._color_border(B["v"])
-            )
-            body_padded.insert(0, empty_body_line)
+        return text
 
-        footer_lines: List[str] = []
-        if pinned_cutouts:
-            merged = self._merge_cutout_header(
-                border_line=bottom_line,
-                cutouts=pinned_cutouts,
-                inner_width=inner_width,
-                is_bottom=True,
-            )
-            footer_lines.extend(merged)
-        else:
-            footer_lines.append(bottom_line)
-
-        # Outer breathing: one blank line before the frame and one after.
-        body: str = "\n".join(header_lines + body_padded + footer_lines)
-        return f"\n{body}\n\n"
-
-    def _merge_cutout_header(
-        self,
-        *,
-        border_line: str,
-        cutouts: List[Tuple[int, List[str], bool]],
-        inner_width: int,
-        is_bottom: bool = False,
-    ) -> List[str]:
-        B = self._BOX
-        if not cutouts:
-            return [border_line]
-
-        # Parse the styled border line into a parallel structure of:
-        # * run of styling (SGR escape sequences) active at the next cell
-        # * the (unpadded visible glyph) at each cell (length 1)
-        # Both lists are indexed by printable cell offset 0..len-1.
-        styles: List[str] = []
-        glyphs: List[str] = []
-        active_style: str = ""
-        idx = 0
-        n = len(border_line)
-        while idx < n:
-            ch = border_line[idx]
-            if ch == TerminalColor.CSI[0]:
-                if not border_line.startswith(TerminalColor.CSI, idx):
-                    glyphs.append(ch)
-                    styles.append(active_style)
-                    idx += 1
-                    continue
-                end = border_line.find("m", idx)
-                if end == -1:
-                    break
-                seq = border_line[idx : end + 1]
-                if seq == TerminalColor.RESET:
-                    active_style = ""
-                else:
-                    active_style = active_style + seq
-                idx = end + 1
-                continue
-            glyphs.append(ch)
-            styles.append(active_style)
-            idx += 1
-
-        max_lines: int = max(1, max(len(t) for _, t, _d in cutouts)) if cutouts else 1
-        # Each output line is a list of (style, glyph) pairs; we emit 1 cell
-        # per slot so visible column count is preserved independently of
-        # styling length.
-        rows: List[List[Tuple[str, str]]] = [
-            [(styles[i], glyphs[i]) for i in range(len(glyphs))]
-            for _ in range(max_lines)
-        ]
-        V = B["v"]
-        default_style: str = self._border_color_prefix()
-
-        for start_col, tile_lines, divider_on_right in cutouts:
-            tile_visible_width: int = max(
-                1,
-                max(self._visible_length(l) for l in tile_lines) if tile_lines else 1,
-            )
-            tile_full_start: int = 1 + start_col
-            tile_full_end: int = 1 + min(inner_width, start_col + tile_visible_width)
-            for y in range(max_lines):
-                row = rows[y]
-                if y < len(tile_lines):
-                    tile_text = tile_lines[y]
-                    visible = self._visible_length(tile_text)
-                    x_out = tile_full_start
-                    ti = 0
-                    tlen = len(tile_text)
-                    active: str = ""
-                    visible_count = 0
-                    while ti < tlen and x_out < len(row) - 1 and visible_count < visible:
-                        ch = tile_text[ti]
-                        if ch == TerminalColor.CSI[0]:
-                            if not tile_text.startswith(TerminalColor.CSI, ti):
-                                row[x_out] = (active, ch)
-                                x_out += 1
-                                ti += 1
-                                visible_count += 1
-                                continue
-                            end = tile_text.find("m", ti)
-                            if end == -1:
-                                break
-                            seq = tile_text[ti : end + 1]
-                            if seq == TerminalColor.RESET:
-                                active = ""
-                            else:
-                                active = active + seq
-                            ti = end + 1
-                            continue
-                        row[x_out] = (active, ch)
-                        x_out += 1
-                        ti += 1
-                        visible_count += 1
-                # Vertical separator on the right edge of the cutout is only
-                # drawn between tiles inside the same cluster; a single tile
-                # has no divider (user explicitly said the lone `│` is
-                # meaningless).
-                if divider_on_right and tile_full_end < len(row) - 1:
-                    _old_style, _old_glyph = row[tile_full_end]
-                    rows[y][tile_full_end] = (default_style, V)
-
-        out: List[str] = []
-        reset: str = TerminalColor.RESET if self._color else ""
-        for row in rows:
-            parts: List[str] = []
-            running: str = ""
-            for style, glyph in row:
-                if style != running:
-                    if running and not style:
-                        parts.append(reset)
-                    elif style:
-                        parts.append(style)
-                    running = style
-                parts.append(glyph)
-            if running and reset:
-                parts.append(reset)
-            out.append("".join(parts))
-        return out
-
-    def _border_color_prefix(self) -> str:
+    def _border_style(self) -> Style:
+        """The colour of the frame in the theme of the surface."""
         if not self._color:
-            return ""
+            return Style()
         r, g, b = self._PALETTE[self._theme_key]
-        return TerminalColor.rgb_fg(r, g, b)
+        return Style(color=Color.from_rgb(r, g, b))
 
     # ---------------------------------------------------- title / small misc
 
@@ -762,42 +572,30 @@ class TerminalSurfaceRenderer:
     def _frame_inner_panel(
         self, *, title: str, lines: List[str], width: int, total_width: int
     ) -> List[str]:
-        B = self._BOX
-        inner: int = max(4, min(width, total_width - 4) - 2)
-        title_seg = f" {title} "
-        title_vis = self._visible_length(title_seg)
-        if title_vis > inner:
-            title_seg = TerminalTextMetrics.truncate_visible(
-                title_seg, max(1, inner - 2)
-            )
-            title_vis = self._visible_length(title_seg)
-        dashes = max(0, inner - title_vis)
-        top = (
-            self._color_border(B["lt"])
-            + self._color_border(B["h"] + title_seg + B["h"] * dashes)
-            + self._color_border(B["rt"])
+        """The lines of a Rich rounded panel, titled in its top border, centered in the frame."""
+        panel_width: int = max(6, min(width, total_width - 4))
+        body: Text = Text("\n").join(Text.from_ansi(row) for row in lines or [""])
+        body.no_wrap = True
+        body.overflow = "crop"
+        panel: Panel = Panel(
+            body,
+            title=Text(title),
+            title_align="left",
+            box=rich_box.ROUNDED,
+            border_style=self._border_style(),
+            padding=(0, 1),
+            width=panel_width,
         )
-        rows: List[str] = [top]
-        for raw in lines:
-            vis = self._visible_length(raw)
-            pad = max(0, inner - vis)
-            rows.append(
-                self._color_border(B["v"])
-                + f" {raw}{' ' * pad} "
-                + self._color_border(B["v"])
-            )
-        rows.append(
-            self._color_border(B["bl"])
-            + self._color_border(B["h"] * inner)
-            + self._color_border(B["br"])
-        )
-        return [self._center_to_inner(row, total_width) for row in rows]
+        buffer: StringIO = StringIO()
+        Console(
+            file=buffer,
+            width=panel_width,
+            force_terminal=self._color,
+            color_system="truecolor" if self._color else None,
+            legacy_windows=False,
+        ).print(panel, end="")
 
-    def _inner_pad_line(self, raw: str, total_width: int, *, framed: bool = True) -> str:
-        inner = max(2, total_width - (2 if framed else 0))
-        vis = self._visible_length(raw)
-        pad = max(0, inner - vis - 2)
-        return f" {raw}{' ' * pad} "
+        return [self._center_to_inner(row, total_width) for row in buffer.getvalue().splitlines()]
 
     def _center_to_inner(self, line: str, total_width: int) -> str:
         inner = max(2, total_width - 2)
@@ -807,20 +605,6 @@ class TerminalSurfaceRenderer:
         left = (inner - vis) // 2
         right = inner - vis - left
         return " " * left + line + " " * right
-
-    # ---------------------------------------------------- ANSI color helpers
-
-    def _color_border(self, text: str) -> str:
-        if not self._color:
-            return text
-        r, g, b = self._PALETTE[self._theme_key]
-        return f"{TerminalColor.rgb_fg(r, g, b)}{text}{TerminalColor.RESET}"
-
-    def _color_border_simple(self, char: str) -> str:
-        if not self._color:
-            return char
-        r, g, b = self._PALETTE[self._theme_key]
-        return f"{TerminalColor.rgb_fg(r, g, b)}{char}{TerminalColor.RESET}"
 
     @classmethod
     def _visible_length(cls, value: str) -> int:

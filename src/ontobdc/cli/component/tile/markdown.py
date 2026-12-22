@@ -1,8 +1,15 @@
 import re
 import textwrap
+from io import StringIO
 from typing import Any, ClassVar, Dict, FrozenSet, List, Optional, Pattern, Tuple
 
-from ontobdc.shared.adapter.surface.box import SurfaceBox
+from rich import box as rich_box
+from rich.color import Color
+from rich.console import Console
+from rich.style import Style
+from rich.table import Table
+from rich.text import Text
+
 from ontobdc.shared.adapter.terminal_text import TerminalTextMetrics
 from ontobdc.shared.adapter.terminal_color import TerminalColor
 from ontobdc.shared.adapter.surface.palette import SurfacePalette
@@ -341,7 +348,6 @@ class MarkdownBodyTile(TerminalTileRenderable):
         return self._collapse(lines)
 
     def _render_table(self, raw_table: List[str], width: int) -> List[str]:
-        B = SurfaceBox.CHARS
         headers: List[str] = []
         rows: List[List[str]] = []
         for line in raw_table:
@@ -436,189 +442,47 @@ class MarkdownBodyTile(TerminalTileRenderable):
         n: int = len(headers)
         col_widths: List[int] = fitted
 
-        # --- alignment (user-specified): ALL body columns LEFT-aligned.
-        #      Headers are UPPERCASE + CENTERED.  Right-align key-column
-        #      heuristic is removed per the user's explicit "corpo tem que
-        #      ser alinhado à esquerda e não à direita" request.
-        # --- helpers -----------------------------------------------------
-        header_rgb: Tuple[int, int, int] = self._palette_header_rgb()
-        hr, hg, hb = header_rgb
-        grid_rgb: Tuple[int, int, int] = SurfacePalette.rgb_for("neutral")
-        gr, gg, gb = grid_rgb
-        V_GRID: str = f"{TerminalColor.rgb_fg(gr, gg, gb)}{B['v']}{TerminalColor.RESET}"
-        X_GRID: str = f"{TerminalColor.rgb_fg(gr, gg, gb)}{B['x']}{TerminalColor.RESET}"
-        H_GRID_OPEN: str = TerminalColor.rgb_fg(gr, gg, gb)
-        H_GRID_CLOSE: str = TerminalColor.RESET
-
-        def _center_cell(value: str, w: int) -> str:
-            # Headers fit their column's natural width by construction,
-            # except a 2nd column forced below it to the small floor (see
-            # ``_FORCED_COL_FLOOR`` above) — this truncation only bites in
-            # that narrow edge case.
-            if len(value) > w:
-                value = value[: max(0, w - 1)] + "\u2026"
-            value = value[:w]
-            total: int = w - len(value)
-            left: int = total // 2
-            right: int = total - left
-            return (" " * left) + value + (" " * right)
-
-        def _wrap_cell(raw: str, w: int) -> List[str]:
-            """Word-wrap a body cell to width ``w`` -- never truncates: long
-            unbroken tokens (e.g. URNs) are hard-broken instead of cut."""
-            plain: str = self._strip_inline(raw)
-            wrapped: List[str] = textwrap.wrap(
-                plain, width=max(1, w), break_long_words=True, break_on_hyphens=False
+        # The grid is a Rich table with no outer edge: a header row (UPPERCASE,
+        # centered, in the header colour), one rule under it, and a thin
+        # vertical between columns. Body cells are left-aligned and wrap onto
+        # extra lines instead of being cut; a status word is tinted.
+        hr, hg, hb = self._palette_header_rgb()
+        table: Table = Table(
+            box=rich_box.MINIMAL,
+            show_edge=False,
+            expand=True,
+            padding=(0, 1),
+            border_style=Style(color=Color.from_rgb(*SurfacePalette.rgb_for("neutral"))),
+            header_style=Style(color=Color.from_rgb(hr, hg, hb), bold=True),
+            width=width,
+        )
+        for index, header in enumerate(headers):
+            table.add_column(
+                self._strip_inline(header).upper(),
+                justify="left",
+                min_width=col_widths[index],
+                no_wrap=False,
+                overflow="fold",
+                header_style=Style(color=Color.from_rgb(hr, hg, hb), bold=True),
             )
-            return wrapped or [""]
+        for row in normalized_rows:
+            cells: List[Text] = []
+            for cell in row:
+                plain: str = self._strip_inline(cell)
+                status: Optional[str] = self._STATUS_CELL_COLORS.get(plain.strip().lower())
+                cells.append(Text.from_ansi(f"{status}{plain}{TerminalColor.RESET}") if status else Text(plain))
+            table.add_row(*cells)
 
-        def _format_cell_header(raw: str, i: int) -> str:
-            text: str = _center_cell(self._strip_inline(raw).upper(), col_widths[i])
-            return f"{TerminalColor.rgb_fg_bold(hr, hg, hb)}{text}{TerminalColor.RESET}"
+        buffer: StringIO = StringIO()
+        Console(
+            file=buffer,
+            width=width,
+            force_terminal=True,
+            color_system="truecolor",
+            legacy_windows=False,
+        ).print(table, end="")
 
-        # --- render the grid lines ---------------------------------------
-        out: List[str] = []
-
-        # 1) Header (UPPERCASE + CENTERED + cyan bold) with grid │ in neutral
-        header_segments: List[str] = []
-        for i, h in enumerate(headers):
-            pad_cell: str = _format_cell_header(h, i)
-            header_segments.append(" " * inner_pad + pad_cell + " " * inner_pad)
-
-        # 2) Separator ONLY between header and body (single horizontal grid line)
-        #    ─ and ┼ chars are colored neutral gray; the entire separator is
-        #    wrapped in one SGR block to avoid per-char escape spam.
-        sep_segs_plain: List[str] = [B["h"] * (col_widths[i] + 2 * inner_pad) for i in range(n)]
-        sep_plain: str = B["x"].join(sep_segs_plain)
-
-        # --- BRUTAL WIDTH LOCK: make header, separator and every body line
-        #     have EXACTLY ``width`` visible chars BEFORE the outer sanity runs.
-        #
-        #     This is the single point that guarantees the user's request
-        #     ("Largura não está pegando toda a largura do box") is met even
-        #     if the column-allocation math has rounding drift in a future
-        #     refactor.  For header/body the gap is absorbed as EXTRA PADDING
-        #     INSIDE the rightmost cell (so the last `│` vertical grid mark
-        #     lands exactly on the right box edge).  For the separator the
-        #     extra length is drawn as additional gray `─` characters inside
-        #     the last column slot before the H_GRID_CLOSE reset.  This way
-        #     the gray grid visibly extends all the way to the right frame.
-        #
-        #     Steps:
-        #       a) compute the base visible length of what we have now.
-        #       b) gap = width - base.  If gap == 0: emit as-is.
-        #       c) For header / body: append ``gap`` trailing spaces. The
-        #          rightmost cell is centred (header) or left-aligned
-        #          (body) within its own natural width, so the slack sits
-        #          to its right, not shoved in front of its text.
-        #       d) For separator: insert ``gap`` extra gray `─` chars at the
-        #          END of ``sep_plain`` (still inside the H_GRID_OPEN SGR) so
-        #          the horizontal gray bar truly reaches the right edge.
-        #
-        #     Overflow (base > width) is handed to the existing truncation
-        #     walk below; this block only fixes the underflow that caused
-        #     "grid ends short of the box".
-        def _lock_right_edge(base_line: str, *, is_separator: bool = False) -> str:
-            base_vis: int = len(TerminalColor.ANSI_ESCAPE_REGEX.sub("", base_line))
-            if base_vis >= width:
-                return base_line
-            gap: int = width - base_vis
-            if is_separator:
-                # Inject gap gray dashes before the SGR reset.  H_GRID_CLOSE
-                # is the SGR reset (TerminalColor.RESET) suffix on sep_plain output.
-                if base_line.endswith(H_GRID_CLOSE):
-                    return (
-                        base_line[: -len(H_GRID_CLOSE)]
-                        + (B["h"] * gap)
-                        + H_GRID_CLOSE
-                    )
-                return base_line + (B["h"] * gap)
-
-            # Header / body line: the leftover width is trailing space on
-            # the rightmost cell. Headers are centred and body cells are
-            # left-aligned within their natural column width, so the gap
-            # belongs *after* that content -- prepending it instead shoved
-            # a narrow last column's header (e.g. an all-empty "DETAIL")
-            # to the far right of the frame.
-            return base_line + " " * gap
-
-        header_line: str = V_GRID.join(header_segments)
-        out.append(_lock_right_edge(header_line, is_separator=False))
-
-        sep_line: str = f"{H_GRID_OPEN}{sep_plain}{H_GRID_CLOSE}"
-        out.append(_lock_right_edge(sep_line, is_separator=True))
-
-        # 3) Body rows (white plain, LEFT-aligned per user spec) with neutral │.
-        #    Each cell is word-wrapped to its column width instead of
-        #    truncated — a row that doesn't fit on one line grows extra
-        #    physical lines instead of losing characters.
-        for r in normalized_rows:
-            wrapped_cells: List[List[str]] = [
-                _wrap_cell(cell, col_widths[i]) for i, cell in enumerate(r)
-            ]
-            row_height: int = max(1, max(len(wc) for wc in wrapped_cells))
-            status_color: Dict[int, str] = {
-                i: self._STATUS_CELL_COLORS[
-                    self._strip_inline("".join(wc)).strip().lower()
-                ]
-                for i, wc in enumerate(wrapped_cells)
-                if self._strip_inline("".join(wc)).strip().lower()
-                in self._STATUS_CELL_COLORS
-            }
-            for line_idx in range(row_height):
-                parts: List[str] = []
-                for i in range(n):
-                    cell_lines: List[str] = wrapped_cells[i]
-                    text: str = cell_lines[line_idx] if line_idx < len(cell_lines) else ""
-                    cell: str = text.ljust(col_widths[i])
-                    if i in status_color:
-                        # Tint after ljust so the padding is inside the SGR
-                        # run; _visible_length / _lock_right_edge strip ANSI
-                        # before measuring, so width math is unaffected.
-                        cell = f"{status_color[i]}{cell}{TerminalColor.RESET}"
-                    parts.append(" " * inner_pad + cell + " " * inner_pad)
-                body_line: str = V_GRID.join(parts)
-                out.append(_lock_right_edge(body_line, is_separator=False))
-
-        # Sanity: guarantee every single line has exact visible width = width
-        # so the outer frame never looks "broken / descacetado" regardless
-        # of rounding at column allocation time.
-        #
-        # After _lock_right_edge above this block only handles OVERFLOW —
-        # truncating the rightmost glyphs while keeping ANSI escapes intact.
-        # We deliberately do NOT append plain trailing spaces here anymore:
-        # any underflow is already absorbed inside the last cell / last
-        # separator segment so the gray grid reaches the right box edge.
-        final: List[str] = []
-        for line in out:
-            visible: int = len(TerminalColor.ANSI_ESCAPE_REGEX.sub("", line))
-            if visible > width:
-                line = line.rstrip()
-                visible = len(TerminalColor.ANSI_ESCAPE_REGEX.sub("", line))
-                if visible > width:
-                    chars: List[str] = list(line)
-                    out_chars: List[str] = []
-                    glyphs_remaining: int = width
-                    j: int = 0
-                    L: int = len(chars)
-                    while j < L and glyphs_remaining > 0:
-                        if chars[j] == TerminalColor.CSI[0] and "".join(chars[j:j+len(TerminalColor.CSI)]) == TerminalColor.CSI:
-                            k: int = j
-                            while k < L and chars[k] != "m":
-                                k += 1
-                            if k < L:
-                                out_chars.extend(chars[j : k + 1])
-                                j = k + 1
-                            else:
-                                j = L
-                        else:
-                            out_chars.append(chars[j])
-                            glyphs_remaining -= 1
-                            j += 1
-                    line = "".join(out_chars)
-            final.append(line)
-
-        return final
+        return buffer.getvalue().splitlines()
 
     def _bold(self, text: str) -> str:
         return f"{TerminalColor.BOLD}{text}{TerminalColor.RESET}"

@@ -5,6 +5,7 @@ from ontobdc.cli.domain.model.logger import LogLevel, LogLevelPolicy
 
 
 class CliGlobalArgumentParserAdapter:
+    _HELP_FLAGS: Tuple[str, ...] = ("--help", "-h")
     _OUTPUT_FLAGS: Tuple[str, ...] = (
         "--json",
         "--rich",
@@ -19,6 +20,23 @@ class CliGlobalArgumentParserAdapter:
     ) -> List[str]:
         source: List[str] = list(sys.argv[1:] if argv is None else argv)
         return [argument for argument in source if argument not in self._OUTPUT_FLAGS]
+
+    def narrow_help_request(self, arguments: List[str]) -> List[str]:
+        """
+        Answer ``<component> <flags...> --help`` with the help of the component.
+
+        ``--help`` is the same request wherever it is written: the forms of
+        the component the invocation starts with. Without this, a flag before
+        it turns the request into an invocation of that flag, which fails as
+        an invalid command. Invocations without ``--help``, and ``--help``
+        alone, which is the help of the executable, are left as they are.
+        """
+        if not arguments or arguments[0].startswith("-"):
+            return arguments
+        if not any(argument in self._HELP_FLAGS for argument in arguments):
+            return arguments
+
+        return [arguments[0], self._HELP_FLAGS[0]]
 
     def consume_log_level(
         self,

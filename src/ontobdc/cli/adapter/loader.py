@@ -91,10 +91,12 @@ class ExceptionCommandResponseLoader(ResourceLoaderPort):
         self,
         exception: Exception,
         suggestion: Optional[CommandSuggestionPort] = None,
+        wrap_to_terminal: bool = True,
     ) -> None:
         if suggestion is None:
             suggestion = CommandSuggestionAdapter()
 
+        self._wrap_to_terminal: bool = wrap_to_terminal
         self._exception: Exception = exception
         self._suggestion: CommandSuggestionPort = suggestion
 
@@ -128,7 +130,7 @@ class ExceptionCommandResponseLoader(ResourceLoaderPort):
             return self._wrap_content_to_terminal_width(response)
         except Exception:
             response = ExceptionCommandResponse(
-                description=f"Command execution failed as <{self._exception.IDENTIFIER} ({type(self._exception).__name__})>.",
+                description=f"Command execution failed as <{type(self._exception).__name__}>.",
                 content={"error": str(self._exception)},
             )
             return self._wrap_content_to_terminal_width(response)
@@ -137,6 +139,9 @@ class ExceptionCommandResponseLoader(ResourceLoaderPort):
         self,
         response: CommandResponse,
     ) -> CommandResponse:
+        if not self._wrap_to_terminal:
+            return response
+
         terminal_width_size: int = shutil.get_terminal_size(
             fallback=(80, 24)
         ).columns

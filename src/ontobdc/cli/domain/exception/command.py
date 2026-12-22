@@ -19,6 +19,10 @@ class CliCommandArgumentException(Exception):
         self,
         message: str = "Invalid command arguments.",
         command_args: Optional[List[str]] = None,
+        unset_flags: Optional[List[str]] = None,
     ) -> None:
         super().__init__(message)
         self.command_args: Optional[List[str]] = command_args
+        # The flags of the command that took a value and that neither the arguments nor
+        # the environment gave one to: what a rejected invocation may be missing.
+        self.unset_flags: Optional[List[str]] = unset_flags

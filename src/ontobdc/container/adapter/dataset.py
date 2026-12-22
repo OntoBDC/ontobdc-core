@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from typing import Any, ClassVar, List, Optional
 from urllib.parse import unquote, urlparse
@@ -130,6 +131,29 @@ class RegisteredDatasets:
             dataset_paths.append(resolved_location)
 
         return dataset_paths
+
+    @classmethod
+    def unregistered(cls, container_path: Path) -> List[Path]:
+        """
+        The datasets the container holds on its disk and does not register: folders of the container that carry the
+        metadata of a dataset (it may come from another container) and that the container does not point at. A
+        dataset is not searched for inside a dataset, nor inside a hidden folder that is not one.
+        """
+        container: Path = container_path.expanduser().resolve()
+        registered: List[Path] = cls.of(container)
+        found: List[Path] = []
+        for root, directory_names, _ in os.walk(container, topdown=True):
+            kept: List[str] = []
+            for name in sorted(directory_names):
+                candidate: Path = Path(root) / name
+                if StorageBootstrap.get_dataset_storage_file_path(candidate).is_file():
+                    if candidate.resolve() not in registered:
+                        found.append(candidate.resolve())
+                elif not name.startswith("."):
+                    kept.append(name)
+            directory_names[:] = kept
+
+        return found
 
     @classmethod
     def named(cls, container_path: Path, name: str) -> Path:

@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 import json
-from typing import Any, ClassVar, Dict, List, Optional, Tuple
+import re
+from typing import Any, ClassVar, Dict, List, Optional, Pattern, Tuple
 
 from ontobdc.cli.adapter.loader import ResponseWidgetAdapterLoader
 from ontobdc.cli.adapter.surface import (
@@ -33,11 +34,18 @@ class ResponseWidgetLoaderAdapter(ResponseWidgetLoaderPort):
 class TerminalSurfaceAdapter(TerminalSurfacePort):
     """
     Exposes the terminal surface renderer through the surface port.
+
+    The brand in the top border is the OntoBDC logo unless the application
+    that owns the executable gives its own tile (InfoBIM does).
     """
+    def __init__(self, operation_tile: Optional[Any] = None) -> None:
+        self._operation_tile: Optional[Any] = operation_tile
+
     def render(self, body_markdown: str, theme: str) -> str:
         return TerminalSurfaceRenderer.select_and_render(
             body_markdown=body_markdown,
             renderer=TerminalSurfaceRenderer(theme=theme),
+            operation_tile=self._operation_tile,
         )
 
 
@@ -50,6 +58,9 @@ class BorderlessTerminalSurfaceAdapter(TerminalSurfacePort):
     BorderlessTerminalSurfaceRenderer's own docstring for why that makes
     the framed box the wrong choice.
     """
+    def __init__(self, operation_tile: Optional[Any] = None) -> None:
+        self._operation_tile: Optional[Any] = operation_tile
+
     def render(self, body_markdown: str, theme: str) -> str:
         # Called on the subclass, not TerminalSurfaceRenderer itself: with
         # body_markdown given, select_and_render delegates to
@@ -59,6 +70,7 @@ class BorderlessTerminalSurfaceAdapter(TerminalSurfacePort):
         return BorderlessTerminalSurfaceRenderer.select_and_render(
             body_markdown=body_markdown,
             renderer=BorderlessTerminalSurfaceRenderer(theme=theme),
+            operation_tile=self._operation_tile,
         )
 
 
@@ -595,8 +607,12 @@ class PrintedRenderMode(RenderMode):
     """
     Output mode that prints the response's own representation.
     """
+    JSON_ANSI_ESCAPE_REGEX: ClassVar[Pattern[str]] = re.compile(r"\\u001b\[[0-9;]*m")
+
     def render(self, response: CommandResponse) -> None:
-        print(response)
+        # The colours of the terminal are not part of the data: a reader of the JSON
+        # (a script, an assistant) gets the text without them.
+        print(self.JSON_ANSI_ESCAPE_REGEX.sub("", str(response)))
 
 
 class RichRenderMode(RenderMode):

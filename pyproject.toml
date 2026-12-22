@@ -7,7 +7,7 @@ name = "ontobdc"
 authors = [
     { name = "Elias Magalhães", email = "elias@brasidata.com" }
 ]
-version = "0.33.3"
+version = "1.0.0"
 description = "OntoBDC (Ontology-Based Datasets & Containers)"
 readme = "README.md"
 license = "Apache-2.0"
@@ -23,11 +23,12 @@ dependencies = [
     "sismic",
     "pyfiglet",
     "pyshacl",
+    "rich",
     "textual",
     "Jinja2",
     "rocrate",
     "openpyxl",
-    "brasidatacenter>=0.24.3",
+    "brasidatacenter>=1.0.0",
     "pillow>=10.0.0",
     "pillow-heif>=0.18.0",
 ]
