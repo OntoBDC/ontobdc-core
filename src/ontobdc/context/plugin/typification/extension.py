@@ -2,8 +2,7 @@ from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import Any, ClassVar, Dict, Optional
 
-from rdflib import Graph, Namespace
-from rdflib.namespace import SDO
+from rdflib import Graph, Namespace, URIRef
 
 from ontobdc.shared.adapter.ontology import BrasidataCenterOntologyLibrary
 from ontobdc.storage.domain.port.typification import FileTypificationStrategyPort
@@ -25,12 +24,15 @@ class ExtensionFileTypificationStrategy(FileTypificationStrategyPort):
     URI: ClassVar[str] = "org.ontobdc.context.plugin.typification.extension"
 
     TBOX_IRI: ClassVar[str] = (
-        "http://datacenter.app.br/ontology/tool/ontobdc/typification.ttl"
+        "http://datacenter.app.br/ontology/tool/ontobdc/core/typification.ttl"
     )
     ABOX_IRI: ClassVar[str] = (
-        "http://datacenter.app.br/ontology/tool/ontobdc/abox/typification.ttl"
+        "http://datacenter.app.br/ontology/tool/ontobdc/individual/typification.ttl"
     )
     TYPIFICATION_NAMESPACE: ClassVar[Namespace] = Namespace(TBOX_IRI + "#")
+
+    # The ontologies of brasidatacenter write schema.org with http, unlike rdflib's SDO.
+    SCHEMA_IDENTIFIER: ClassVar[URIRef] = URIRef("http://schema.org/identifier")
 
     UNKNOWN_TYPE: ClassVar[str] = "unknown"
     UNKNOWN_SCORE: ClassVar[int] = 0
@@ -81,12 +83,12 @@ class ExtensionFileTypificationStrategy(FileTypificationStrategyPort):
         for format_individual, artifact_type in graph.subject_objects(
             cls.TYPIFICATION_NAMESPACE.isTypeOf
         ):
-            type_identifier: Any = graph.value(artifact_type, SDO.identifier)
+            type_identifier: Any = graph.value(artifact_type, cls.SCHEMA_IDENTIFIER)
             if type_identifier is None:
                 continue
 
             extension: Any
-            for extension in graph.objects(format_individual, SDO.identifier):
+            for extension in graph.objects(format_individual, cls.SCHEMA_IDENTIFIER):
                 type_by_extension[str(extension).strip().lower()] = str(
                     type_identifier
                 )

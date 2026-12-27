@@ -5,6 +5,8 @@ from pathlib import Path
 
 import yaml
 
+from sismic.exceptions import CodeEvaluationError
+
 from ontobdc.shared.adapter.worker import StateWorkerAdapter
 from ontobdc.cli.adapter.logger import NullLogRepository
 from ontobdc.shared.adapter.resolver import StrategyParamResolver
@@ -170,7 +172,13 @@ class EntityInspectionStateTransitionHandler(
             logger=self._logger,
             statechart_file_path=self._get_statechart_file_path(),
         )
-        worker.work()
+        try:
+            worker.work()
+        except CodeEvaluationError as error:
+            # The statechart wraps whatever its actions raise; the caller needs the error itself.
+            if isinstance(error.__cause__, Exception):
+                raise error.__cause__ from None
+            raise
         if self.current_state != EntityInspectionProcessState.ENTITY_INFORMATION_FOUND:
             raise RuntimeError(
                 "Entity inspection stopped at state "

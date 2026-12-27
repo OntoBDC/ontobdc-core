@@ -67,4 +67,18 @@ statechart:
         description:
           en: "The container metadata file contains the dataset entry and remains synchronized with the dataset metadata file."
           pt-br: "O container.ttl contem a entrada do dataset e esta sincronizado com o dataset.ttl."
+        transitions:
+          - target: dataset_facade_valid
+            guard: handler.can_transit_to(to_state = DatasetCreateProcessStatePort.DATASET_FACADE_VALID)
+            action: handler.perform_state_transition(to_state = DatasetCreateProcessStatePort.DATASET_FACADE_VALID)
+            contract:
+              - after: handler.validate_state_transition(from_state = DatasetCreateProcessStatePort.DATASET_CONTAINER_INDEX_READY, to_state = DatasetCreateProcessStatePort.DATASET_FACADE_VALID)
+
+      - name: dataset_facade_valid
+        label:
+          en: "Dataset Facade Valid"
+          pt-br: "Facade do Dataset Valida"
+        description:
+          en: "The dataset has its facade and the facade conforms to the shapes."
+          pt-br: "O dataset tem a sua facade e a facade atende as shapes."
         type: final

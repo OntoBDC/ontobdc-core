@@ -1,5 +1,7 @@
 from typing import ClassVar, Optional, Set, Tuple, Type
 
+from sismic.exceptions import CodeEvaluationError
+
 from ontobdc.cli.adapter.logger import NullLogRepository
 from ontobdc.cli.domain.port.context import CliContextPort
 from ontobdc.cli.domain.port.logger import LogRepositoryPort
@@ -90,7 +92,13 @@ class AnnotationGeometrySaveStateTransitionHandler(AnnotationGeometrySaveStateTr
                 self.STATECHART_FILE,
             ),
         )
-        worker.work()
+        try:
+            worker.work()
+        except CodeEvaluationError as error:
+            # The statechart wraps whatever its actions raise; the caller needs the error itself.
+            if isinstance(error.__cause__, Exception):
+                raise error.__cause__ from None
+            raise
 
         saved: int = int(self._context.get_parameter_value(AnnotationGeometrySaveRequestPort.SAVED_KEY) or 0)
         guid: str = str(self._context.get_parameter_value(AnnotationGeometrySaveRequestPort.GUID_KEY))

@@ -5,7 +5,8 @@ from ontobdc.container.adapter.dataset import RegisteredDatasets
 from ontobdc.container.adapter.entity_geometry import EntityGeometries
 from ontobdc.container.adapter.entity_listing import ContainerEntities
 from ontobdc.container.adapter.entity_rules import EntityFieldRules
-from ontobdc.container.domain.model.entity_facade import EntityFacade
+from ontobdc.container.adapter.entity_value_rules import EntityValueRules
+from ontobdc.container.domain.model.entity_facade import EntityFacade, EntityFacadeField
 from ontobdc.container.domain.port.entity import EntityRepositoryPort
 
 
@@ -49,6 +50,20 @@ class ContainerEntityStore:
 
         raise LookupError(f"No entity the container keeps has the global id {global_id}.")
 
+    def check_references(self, field: EntityFacadeField, text: str) -> None:
+        """
+        Raises:
+            ValueError: the field names the type of the entities it takes (``sh:class``), and a value of the text is not the
+                global id of an entity of that type the container keeps.
+        """
+        if field.target_class is None:
+            return
+
+        value: str
+        for value in EntityValueRules.values(field, text):
+            if not self.exists(value) or self.locate(value)[2].entity_iri != field.target_class:
+                raise ValueError(f"The field {field.identifier} takes an entity <{field.target_class}> of the container, and {value!r} is not one.")
+
     def exists(self, global_id: str) -> bool:
         """
         Whether a dataset the repository reads keeps an entity with this global id.
@@ -88,6 +103,8 @@ class ContainerEntityStore:
             if field.required and not text.strip():
                 raise ValueError(f"The field {name} is required.")
             if text != row.get(name, ""):
+                EntityValueRules.check(field, text)
+                self.check_references(field, text)
                 changed[name] = text
 
         before: set[str] = {declared.identifier for declared in facade.fields_of(row)}

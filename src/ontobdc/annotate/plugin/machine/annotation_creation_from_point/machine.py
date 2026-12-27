@@ -347,7 +347,7 @@ class AnnotationCreationFromPointStateTransitionHandler(
             self._context
         )
         state_name: str
-        for state_name in self._state_evaluator.state_sequence()[1:]:
+        for state_name in self._state_evaluator.state_sequence():
             state: AnnotationCreationFromPointProcessStatePort = (
                 AnnotationCreationFromPointProcessState.get_state(state_name)
             )

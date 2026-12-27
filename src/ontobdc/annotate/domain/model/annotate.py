@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any, ClassVar, Dict, List, Optional
 from uuid import uuid4
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ontobdc.annotate.domain.model.geometry import AnnotationGeometry
 from ontobdc.cli.domain.port.context import CliContextPort
@@ -30,6 +30,9 @@ class Annotation(BaseModel):
     the rows are kept.
     """
 
+    # An argument the model does not know is an error, never dropped.
+    model_config = ConfigDict(extra="forbid")
+
     # Within one cell of the data source: a valid IRI never carries a bare "|".
     RELATED_SEPARATOR: ClassVar[str] = "|"
 
@@ -55,6 +58,16 @@ class Annotation(BaseModel):
     def _not_blank(cls, value: str) -> str:
         if not value.strip():
             raise ValueError("must not be blank")
+
+        return value.strip()
+
+    @field_validator("source_document")
+    @classmethod
+    def _source_iri(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        if not value.strip():
+            raise ValueError("must not be blank: leave it out when there is no source document")
 
         return value.strip()
 
@@ -153,7 +166,10 @@ class Annotation(BaseModel):
             EntityWriteRequest.SOURCE_DOCUMENTS_KEY,
             EntityWriteRequest.DATASET_PATH_KEY,
             EntityWriteRequest.FACADE_KEY,
+            EntityWriteRequest.DATASET_TITLE_KEY,
         ]
+        # What the caller had under these keys is given back when the writing ends.
+        previous: Dict[str, Any] = {key: context.get_parameter_value(key) for key in keys if context.has_parameter(key)}
         context.set_parameter_value(EntityWriteRequest.CONTAINER_PATH_KEY, container_path)
         context.set_parameter_value(EntityWriteRequest.ENTITY_IRI_KEY, cls.ENTITY_IRI)
         context.set_parameter_value(
@@ -186,6 +202,9 @@ class Annotation(BaseModel):
             key: str
             for key in keys:
                 context.delete_parameter(key)
+            value: Any
+            for key, value in previous.items():
+                context.set_parameter_value(key, value)
 
     def save(self, context: CliContextPort, container_path: str) -> CommandResponse:
         return type(self).save_all([self], context, container_path)

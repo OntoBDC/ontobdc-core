@@ -112,6 +112,12 @@ class ExceptionCommandResponse(CommandResponse):
 
 
 @dataclass
+class WarningCommandResponse(CommandResponse):
+    """Response of a command that did not do what was asked and did not fail either: the terminal renderer
+    paints it with the warning theme and a ``WARNING`` badge."""
+
+
+@dataclass
 class HealthCheckCommandResponse(CommandResponse):
     """Response listing the verifications a health check capability ran.
 

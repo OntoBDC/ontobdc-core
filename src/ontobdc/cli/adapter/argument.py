@@ -25,15 +25,16 @@ class CliGlobalArgumentParserAdapter:
         """
         Answer ``<component> <flags...> --help`` with the help of the component.
 
-        ``--help`` is the same request wherever it is written: the forms of
-        the component the invocation starts with. Without this, a flag before
-        it turns the request into an invocation of that flag, which fails as
-        an invalid command. Invocations without ``--help``, and ``--help``
-        alone, which is the help of the executable, are left as they are.
+        ``--help`` asks that when it closes the invocation, whatever flags come
+        before it; without this, a flag before it turns the request into an
+        invocation of that flag, which fails as an invalid command. Anything
+        written after ``--help`` is left for the commands to refuse. Invocations
+        that do not end in ``--help``, and ``--help`` alone, which is the help of
+        the executable, are left as they are.
         """
         if not arguments or arguments[0].startswith("-"):
             return arguments
-        if not any(argument in self._HELP_FLAGS for argument in arguments):
+        if arguments[-1] not in self._HELP_FLAGS:
             return arguments
 
         return [arguments[0], self._HELP_FLAGS[0]]

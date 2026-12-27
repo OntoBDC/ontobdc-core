@@ -485,6 +485,7 @@ class ResponsePresentationPolicy:
         "HealthCheckCommandResponse": ("info", "INFO"),
         "HelpCommandResponse": ("info", "INFO"),
         "RunCommandResponse": ("neutral", "RUN"),
+        "WarningCommandResponse": ("warning", "WARNING"),
     }
     _DEFAULT: Tuple[str, str] = ("ontobdc", "INFO")
 

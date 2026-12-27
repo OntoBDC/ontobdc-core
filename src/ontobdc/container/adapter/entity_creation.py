@@ -1,5 +1,6 @@
 from typing import Any, Dict, List
 
+from ontobdc.container.adapter.entity_value_rules import EntityValueRules
 from ontobdc.container.adapter.value_generator import ValueGenerators
 from ontobdc.container.domain.model.entity_facade import EntityFacade
 
@@ -58,10 +59,17 @@ class EntityCreation:
 
         for field in facade.fields:
             given_value: str = record.get(field.identifier, "")
-            if field.options and given_value.strip() and given_value not in field.options:
+            if not field.options or not given_value.strip():
+                continue
+            # A field that holds a list takes several options, separated by a vertical bar.
+            chosen: List[str] = given_value.split("|") if field.multivalued else [given_value]
+            if any(option not in field.options for option in chosen):
                 raise ValueError(
-                    f"The field {field.identifier} takes one of {field.options}, not {given_value!r}."
+                    f"The field {field.identifier} takes {'values' if field.multivalued else 'one'} of {field.options}, not {given_value!r}."
                 )
+
+        for field in facade.fields:
+            EntityValueRules.check(field, record.get(field.identifier, ""))
 
         for field in facade.fields:
             if field.default is not None and field.default_value is not None:

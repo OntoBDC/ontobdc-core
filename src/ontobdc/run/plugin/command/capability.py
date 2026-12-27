@@ -61,6 +61,7 @@ class RunCapabilityCommand(CliCommandPort):
 
     CONTAINER_FLAG: ClassVar[str] = "--container"
     CAPABILITY_FLAG: ClassVar[str] = "--capability"
+    FSM_FLAG: ClassVar[str] = "--fsm"
 
     def __init__(self, request: CliCommandRequest) -> None:
         self._request: CliCommandRequest = request
@@ -93,6 +94,10 @@ class RunCapabilityCommand(CliCommandPort):
         The selector and the action are independent flags, not positions --
         which one a user writes first is not part of the command's meaning.
         """
+        # A machine is run by `run --fsm`: the flag is never an input of a capability.
+        if RunCapabilityCommand.FSM_FLAG in scoped_args[0::2]:
+            return False
+
         remaining: List[str] = list(scoped_args)
         capability_id: Optional[str] = RunCapabilityCommand._extract(
             remaining, RunCapabilityCommand.CAPABILITY_FLAG

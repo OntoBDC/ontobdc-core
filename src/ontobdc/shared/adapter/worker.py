@@ -59,8 +59,12 @@ class StateWorkerAdapter:
         while not interpreter.final:
             previous_state: Any = self._handler.current_state
             previous_configuration: List[str] = list(getattr(interpreter, "configuration", []))
-            interpreter.execute_once()
-            self._bind_current_interpreter_state(interpreter, fallback_state=previous_state)
+            step: Any = interpreter.execute_once()
+            self._bind_current_interpreter_state(
+                interpreter,
+                fallback_state=previous_state,
+                entered_states=list(step.entered_states) if step else [],
+            )
             current_state: Any = self._handler.current_state
             current_configuration: List[str] = list(getattr(interpreter, "configuration", []))
 
@@ -125,8 +129,10 @@ class StateWorkerAdapter:
         self,
         interpreter: Interpreter,
         fallback_state: Any,
+        entered_states: Optional[List[str]] = None,
     ) -> None:
-        configuration: List[str] = list(getattr(interpreter, "configuration", []))
+        # Entering a final state empties the configuration: the state is then the one the step entered.
+        configuration: List[str] = list(getattr(interpreter, "configuration", [])) or list(entered_states or [])
         if configuration:
             state_name: str = configuration[-1]
             active_state: Any = self._state_adapter.get_state(state_name)

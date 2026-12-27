@@ -8,6 +8,7 @@ from rdflib.namespace import RDF
 from ontobdc.container.adapter.dataset import RegisteredDatasets
 from ontobdc.container.adapter.entity_facade import EntityFacadeLocator
 from ontobdc.storage.adapter.file import StorageFileLocator
+from ontobdc.shared.adapter.config import ConfigDataAdapter
 from ontobdc.storage.adapter.repository import LoadedStorageGraph
 
 
@@ -24,9 +25,12 @@ class DatasetOntologies:
         The containers whose datasets are searched: the one a command runs in, when it runs in one, and every container
         the storage registers. What a dataset keeps of an entity is the same wherever the command runs, and the root
         a command runs in is not always the container that has the dataset. The storage is the one of ``root_path`` when
-        it is given, else the configured one.
+        it is given, else the configured one; a command that runs in no container has no configured storage, and no
+        registered container to search.
         """
         found: List[Path] = [] if current is None else [current.expanduser().resolve()]
+        if root_path is None and ConfigDataAdapter.current_root() is None:
+            return found
         storage_graph: LoadedStorageGraph = LoadedStorageGraph(StorageFileLocator.resolve(root_path))
         container_config_dir: str
         for _, container_config_dir, _ in storage_graph.containers:

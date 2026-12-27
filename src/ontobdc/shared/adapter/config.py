@@ -32,7 +32,7 @@ class ConfigDataAdapter(ConfigDataPort):
 
         self._script_dir: str = self._get_script_dir()
         self._config_data: Dict[str, Any] = self._get_config_data()
-        self._context_data: Dict[str, Any] = self._config_data.get("context", {})
+        self._context_data: Dict[str, Any] = (self._config_data or {}).get("context", {})
 
     @property
     def path(self) -> Path:
@@ -164,7 +164,8 @@ class ConfigDataAdapter(ConfigDataPort):
 
         return os.path.join(config_dir, "config.yaml")
 
-    def find_container_root(self, current_dir: Path) -> Optional[Path]:
+    @classmethod
+    def find_container_root(cls, current_dir: Path) -> Optional[Path]:
         """
         Recursively search for the container root, stopping safely at any
         filesystem root, by looking for ``.__ontobdc__/config.yaml``.
@@ -177,7 +178,7 @@ class ConfigDataAdapter(ConfigDataPort):
         if parent_dir == current_dir:
             return None
 
-        return self.find_container_root(parent_dir)
+        return cls.find_container_root(parent_dir)
 
     def _get_root_dir(self) -> str:
         """
@@ -186,17 +187,28 @@ class ConfigDataAdapter(ConfigDataPort):
         Returns:
             The path to the container root directory
         """
+        root: Optional[str] = self.current_root()
+        if root is None:
+            raise ContainerRootDirectoryNotSetError("Container root directory not set.")
+        return root
+
+    @classmethod
+    def current_root(cls) -> Optional[str]:
+        """
+        The container root the process works in: the one ``ONTOBDC_CONTAINER_ROOT`` names, else the one around the
+        working directory; None when it works in no container.
+        """
         container_root: Optional[str] = os.environ.get("ONTOBDC_CONTAINER_ROOT")
         if container_root and os.path.exists(container_root):
             return container_root
 
-        discovered_root: Optional[Path] = self.find_container_root(
+        discovered_root: Optional[Path] = cls.find_container_root(
             Path.cwd().expanduser().resolve()
         )
         if discovered_root is not None and discovered_root.exists():
             return str(discovered_root)
 
-        raise ContainerRootDirectoryNotSetError("Container root directory not set.")
+        return None
 
     def _get_script_dir(self) -> str:
         return ConfigDataAdapter.get_script_dir()

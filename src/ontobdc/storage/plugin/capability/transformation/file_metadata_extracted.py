@@ -34,7 +34,6 @@ from ontobdc.storage.plugin.capability.transformation import (
     MIME_RESULT_KEY,
     EVALUATION_RESULT_KEY,
 )
-from ontobdc.context.plugin.machine.file_meaning_suggestion.state import FileMeaningSuggestionProcessState
 
 
 class FileMetadataExtractedCapability(TransactionCapability):
@@ -50,10 +49,9 @@ class FileMetadataExtractedCapability(TransactionCapability):
     inputs.
     """
     NAME_KEY: ClassVar[str] = "name"
+    STATE_NAME: ClassVar[str] = "__file_metadata_extracted__"
 
-    ETL_EVENT_FILE_NAME: ClassVar[str] = (
-        f"{FileMeaningSuggestionProcessState.FILE_METADATA_EXTRACTED.value}.json"
-    )
+    ETL_EVENT_FILE_NAME: ClassVar[str] = f"{STATE_NAME}.json"
 
     METADATA = CapabilityMetadata(
         id="org.ontobdc.suggest.plugin.capability.transformation.target.file_metadata_extracted",
@@ -105,10 +103,10 @@ class FileMetadataExtractedCapability(TransactionCapability):
     )
 
     def label(self, lang: str = "en") -> str:
-        return FileMeaningSuggestionProcessState.FILE_METADATA_EXTRACTED.label(lang)
+        return self.metadata.name
 
     def description(self, lang: str = "en") -> str:
-        return FileMeaningSuggestionProcessState.FILE_METADATA_EXTRACTED.description(lang)
+        return self.metadata.description
 
     def is_satisfied(self, context: CliContextPort) -> bool:
         container_path_value: Optional[str] = RequiredParameter.optional(
@@ -123,7 +121,7 @@ class FileMetadataExtractedCapability(TransactionCapability):
 
         event_content: str = StateWorkerAdapter.get_persisted_event(
             FileMetadataExtractedCapability.event_path(container_path).parent,
-            FileMeaningSuggestionProcessState.FILE_METADATA_EXTRACTED
+            FileMetadataExtractedCapability.STATE_NAME,
         )
 
         event_data: Dict[str, Any] = json.loads(event_content)
@@ -170,7 +168,7 @@ class FileMetadataExtractedCapability(TransactionCapability):
         event_path: Path = self._write_event(container_path, files)
 
         return {
-            "resulting_state": FileMeaningSuggestionProcessState.FILE_METADATA_EXTRACTED,
+            "resulting_state": FileMetadataExtractedCapability.STATE_NAME,
             CONTAINER_PATH_KEY: str(container_path),
             "event_path": str(event_path),
         }
@@ -234,9 +232,7 @@ class FileMetadataExtractedCapability(TransactionCapability):
         event_path.parent.mkdir(parents=True, exist_ok=True)
 
         event: Dict[str, Any] = {
-            "state": FileMeaningSuggestionProcessState.FILE_METADATA_EXTRACTED.value.strip(
-                "_"
-            ),
+            "state": FileMetadataExtractedCapability.STATE_NAME.strip("_"),
             CONTAINER_PATH_KEY: str(container_path),
             RO_CRATE_HASH_KEY: ContainerRoCrate.file_hash(container_path),
             "file_count": len(files),

@@ -11,6 +11,13 @@ from ontobdc.context.plugin.capability.transformation.entity_uri_resolved import
 )
 from ontobdc.container.adapter.document_iri import ContainerDocumentIri
 from ontobdc.container.adapter.entity_creation import EntityCreation
+from ontobdc.container.adapter.entity_dataset import EntityDatasets
+from ontobdc.container.plugin.check.is_container_datapackage_updated.check import (
+    main as check_datapackage_updated,
+)
+from ontobdc.container.plugin.check.is_container_datapackage_updated.hotfix import (
+    main as hotfix_datapackage_updated,
+)
 from ontobdc.container.adapter.entity_facade import EntityFacadeLocator
 from ontobdc.container.adapter.entity_listing import ContainerEntities
 from ontobdc.container.adapter.entity_repository import ContainerEntityRepository
@@ -129,6 +136,9 @@ class DaysCatalogedCapability(TransactionCapability):
             store.update(global_id, {self.RELATED_FIELD: self.SEPARATOR.join(sorted(related - inactive))})
             pruned.append(global_id)
 
+        if pruned:
+            self._sync_datapackages(context, container_path, day_iri)
+
         return pruned
 
     @classmethod
@@ -186,11 +196,27 @@ class DaysCatalogedCapability(TransactionCapability):
         if records:
             self._write(context, container_path, day_iri, records)
 
+        if records or updated:
+            self._sync_datapackages(context, container_path, day_iri)
+
         return {
             "resulting_state": ActionDatesCatalogProcessState.DAYS_CATALOGED,
             "created": [str(record[EntityCreation.IDENTIFIER_FIELD]) for record in records],
             "updated": updated,
         }
+
+    @staticmethod
+    def _sync_datapackages(context: CliContextPort, container_path: Path, day_iri: str) -> None:
+        """
+        Writes again the Data Package of the datasets of days, which the rows just written left behind.
+        """
+        root_path: str = str(context.root_path).strip()
+        dataset_path: Path
+        for dataset_path in EntityDatasets.of(container_path, day_iri):
+            if check_datapackage_updated(container_path=str(dataset_path), root_path=root_path) == 0:
+                continue
+            if hotfix_datapackage_updated(container_path=str(dataset_path), root_path=root_path) != 0:
+                raise ValueError(f"The Data Package of the dataset could not be updated: {dataset_path}")
 
     @classmethod
     def _documents_by_date(cls, container_path: Path) -> Dict[str, List[str]]:

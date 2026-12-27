@@ -104,7 +104,19 @@ class ContainerDatasetsHealthyCapability(TransactionCapability):
         container_path: Path = Path(
             RequiredParameter.of(context, "container_path")
         ).expanduser().resolve()
-        return self.event_path(container_path).is_file()
+        return self.is_reached(container_path, str(context.root_path).strip())
+
+    @classmethod
+    def is_reached(cls, container_path: Path, root_path: str) -> bool:
+        """
+        Whether the pass left its event and every dataset registered now is healthy. The event alone says only
+        that the datasets of that time were: one created or broken since then has to go through the pass again.
+        It only reads.
+        """
+        return cls.event_path(container_path).is_file() and all(
+            all(value == 0 for value in evaluate_dataset_healthy(str(dataset_path), root_path).values())
+            for dataset_path in RegisteredDatasets.of(container_path)
+        )
 
     def execute(self, context: CliContextPort) -> Dict[str, Any]:
         container_path: Path = Path(

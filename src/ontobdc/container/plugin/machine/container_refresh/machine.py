@@ -3,6 +3,8 @@ from pathlib import Path
 
 import yaml
 
+from sismic.exceptions import CodeEvaluationError
+
 from ontobdc.cli.adapter.logger import NullLogRepository
 from ontobdc.shared.adapter.loader import (
     CapabilityLoader,
@@ -44,6 +46,9 @@ from ontobdc.container.plugin.check.is_container_manifest_synced.check import (
 )
 from ontobdc.container.plugin.capability.transformation.container_cleaned import (
     ContainerCleanedCapability,
+)
+from ontobdc.container.plugin.capability.transformation.container_datasets_healthy import (
+    ContainerDatasetsHealthyCapability,
 )
 from ontobdc.container.plugin.capability.transformation.days_cataloged import (
     ContainerDaysCatalogedCapability,
@@ -143,7 +148,10 @@ class ContainerRefreshStateEvaluatorAdapter(ContainerRefreshStateEvaluatorPort):
                 f"string 'value'; got {type(state_enum)!r} -> {event_value!r}."
             )
         event_candidate: Path = events_directory / f"{event_value}.json"
-        if state_name in {"container_datasets_healthy", "container_updated"}:
+        if state_name == "container_datasets_healthy":
+            return ContainerDatasetsHealthyCapability.is_reached(container_path, str(root_path))
+
+        if state_name == "container_updated":
             return event_candidate.is_file()
 
         if state_name == "container_constraint_replicated":
@@ -413,7 +421,13 @@ class ContainerRefreshStateTransitionHandler(
             logger=self._logger,
             statechart_file_path=self._get_statechart_file_path(),
         )
-        visited_states: List[str] = worker.work()
+        try:
+            visited_states: List[str] = worker.work()
+        except CodeEvaluationError as error:
+            # The statechart wraps whatever its actions raise; the caller needs the error itself.
+            if isinstance(error.__cause__, Exception):
+                raise error.__cause__ from None
+            raise
         return self._build_final_response(visited_states)
 
     def _build_final_response(self, visited_states: List[str]) -> CommandResponse:

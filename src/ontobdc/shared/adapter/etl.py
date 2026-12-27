@@ -18,8 +18,7 @@ refactors traceable (a typped attribute access fails with
 runtime) and the file listing small even when the contract grows.
 """
 
-import re
-from typing import ClassVar, Dict
+from typing import ClassVar
 
 
 class EtlEventContextKeys:
@@ -45,16 +44,13 @@ class EtlEventPayloadKeys:
     """
 
     SOURCE_PATH: ClassVar[str] = "source_path"
-    NORMALIZED_PATH: ClassVar[str] = "normalized_path"
     RO_CRATE_HASH: ClassVar[str] = "ro-crate-hash"
     MIME: ClassVar[str] = "mime"
     METADATA: ClassVar[str] = "metadata"
-    LANGUAGE: ClassVar[str] = "language"
     EVALUATION: ClassVar[str] = "evaluation"
     CONTENT_SIZE: ClassVar[str] = "contentSize"
     DATE_MODIFIED: ClassVar[str] = "dateModified"
     DATE_CREATED: ClassVar[str] = "dateCreated"
-    LEMMA: ClassVar[str] = "lemma"
 
 
 class EtlDirectoryContract:
@@ -69,30 +65,3 @@ class EtlDirectoryContract:
     """
 
     DIRECTORY_NAME: ClassVar[str] = "etl"
-
-
-class EtlLanguageContract:
-    """Normalized language code map + shared result key.
-
-    Lemma/tag pipelines emit two-letter tokens (``en``, ``pt``) but
-    UI/suggestion layers consume the four-letter ``xx-xx`` variant
-    (``en``, ``pt-br``). The mapping is centralized here so a new
-    language pair is added in exactly one place.
-    """
-
-    RESULT_KEY: ClassVar[str] = EtlEventPayloadKeys.LANGUAGE
-
-    CODES: ClassVar[Dict[str, str]] = {
-        "en": "en",
-        "pt": "pt-br",
-    }
-
-
-class EtlPatterns:
-    """Shared compiled regular expressions.
-
-    Compiling them once in the contract avoids rebuilding the same
-    ``Pattern`` object inside every capability/tokenizer call.
-    """
-
-    WHITESPACE: ClassVar[re.Pattern[str]] = re.compile(r"\s+")

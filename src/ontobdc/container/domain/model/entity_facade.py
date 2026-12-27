@@ -28,6 +28,11 @@ class EntityFacadeField(BaseModel):
     # The IRIs of the same classes.
     applies_to_iris: List[str] = Field(default_factory=list)
     labels: Dict[str, str] = Field(default_factory=dict)
+    # The number a value has to be greater than (``sh:minExclusive``), and the expression it has to match (``sh:pattern``).
+    minimum_exclusive: Optional[str] = None
+    pattern: Optional[str] = None
+    # The IRI of the entity type the values have to be entities of, kept by the container (``sh:class``).
+    target_class: Optional[str] = None
 
 
 class EntityFacade(BaseModel):

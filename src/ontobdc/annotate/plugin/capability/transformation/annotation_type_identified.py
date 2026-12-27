@@ -1,3 +1,4 @@
+import unicodedata
 from typing import Any, ClassVar, Dict, List
 from pathlib import Path
 
@@ -9,15 +10,37 @@ from ontobdc.shared.adapter.capability import TransactionCapability
 from ontobdc.shared.adapter.ontology import BrasidataCenterOntologyLibrary
 from ontobdc.shared.adapter.parameter import RequiredParameter
 from ontobdc.shared.domain.model.capability import CapabilityMetadata
-from ontobdc.context.plugin.capability.transformation.ontology_terms_matched import (
-    _LabelNormalizer,
-)
 from ontobdc.annotate.plugin.machine.annotation_creation_from_point.etl import (
     AnnotationCreationFromPointEtlEvent,
 )
 from ontobdc.annotate.plugin.machine.annotation_creation_from_point.state import (
     AnnotationCreationFromPointProcessState,
 )
+
+
+class _LabelNormalizer:
+    """Deterministic label normalizer used for annotation type matching.
+
+    Normalization rules:
+
+    * strip surrounding whitespace;
+    * lowercase (casefold);
+    * decomposed then stripped combining marks (ASCII-folds accentuated chars);
+    * collapse any internal whitespace run to one single space.
+    """
+
+    @staticmethod
+    def normalize(value: str) -> str:
+        stripped: str = value.strip()
+        if not stripped:
+            raise ValueError("LabelNormalizer requires a non-empty string.")
+        casefolded: str = stripped.casefold()
+        decomposed: str = unicodedata.normalize("NFKD", casefolded)
+        no_marks: str = "".join(
+            ch for ch in decomposed if not unicodedata.combining(ch)
+        )
+        collapsed: str = " ".join(no_marks.split())
+        return collapsed
 
 
 class AnnotationTypeIdentifiedCapability(TransactionCapability):

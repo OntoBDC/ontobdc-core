@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional, Tuple, cast
 
+from sismic.exceptions import CodeEvaluationError
+
 from ontobdc.cli.adapter.logger import NullLogRepository
 from ontobdc.cli.domain.port.context import CliContextPort
 from ontobdc.cli.domain.port.logger import LogRepositoryPort
@@ -172,7 +174,13 @@ class OpenFileStateTransitionHandler(OpenFileStateTransitionHandlerPort):
             logger=self._logger,
             statechart_file_path=OpenFileStatechart.path(),
         )
-        worker.work()
+        try:
+            worker.work()
+        except CodeEvaluationError as error:
+            # The statechart wraps whatever its actions raise; the caller needs the error itself.
+            if isinstance(error.__cause__, Exception):
+                raise error.__cause__ from None
+            raise
         return cast(Dict[str, Dict[str, Any]], dict(self._result))
 
     def bind_active_state(self, state: OpenFileProcessStatePort) -> None:

@@ -60,7 +60,7 @@ class DatasetFoundCapability(TransactionCapability):
             )
 
         context.set_parameter_value(EntityWriteRequest.DATASET_PATH_KEY, str(dataset_path))
-        context.set_parameter_value("dataset_title", dataset_title)
+        context.set_parameter_value(EntityWriteRequest.DATASET_TITLE_KEY, dataset_title)
         DatasetCreateStateTransitionHandler(context).execute()
         if make_dataset_structure(dataset_path=str(dataset_path)) != 0:
             raise RuntimeError(

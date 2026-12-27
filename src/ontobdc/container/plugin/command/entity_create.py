@@ -127,8 +127,11 @@ class ContainerEntityCreateCommand(CliCommandPort):
                 f"The facade of <{entity_iri}> gives no {EntityCreation.IDENTIFIER_FIELD}: "
                 "the instance would have no identity."
             )
-        if ContainerEntityStore(repository, container_path).exists(global_id):
+        store: ContainerEntityStore = ContainerEntityStore(repository, container_path)
+        if store.exists(global_id):
             raise ValueError(f"An entity with the global id {global_id} already exists.")
+        for field in facade.fields:
+            store.check_references(field, str(record.get(field.identifier, "")))
 
         keys: List[str] = [
             EntityWriteRequest.CONTAINER_PATH_KEY,

@@ -4,6 +4,8 @@ from typing import Any, Callable, ClassVar, List, Optional
 from pathlib import Path
 import importlib
 
+from sismic.exceptions import CodeEvaluationError
+
 from ontobdc.cli.adapter.logger import NullLogRepository
 from ontobdc.shared.adapter.loader import (
     CapabilityLoader,
@@ -219,7 +221,13 @@ class ContainerCreateStateTransitionHandler(ContainerCreateStateTransitionHandle
             logger=self._logger,
             statechart_file_path=ContainerCreateStatechart.path(),
         )
-        visited_states: List[str] = worker.work()
+        try:
+            visited_states: List[str] = worker.work()
+        except CodeEvaluationError as error:
+            # The statechart wraps whatever its actions raise; the caller needs the error itself.
+            if isinstance(error.__cause__, Exception):
+                raise error.__cause__ from None
+            raise
         return self._build_final_response(visited_states)
 
     def _build_final_response(self, visited_states: List[str]) -> CommandResponse:

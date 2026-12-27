@@ -29,7 +29,7 @@ Optional extras:
 |---|---|
 | `ontobdc[dev]` | `ontobdc-dev` |
 | `ontobdc[view]` | `ontobdc-view` |
-| `ontobdc[a3]` | pillow, stanza, `sentence-transformers>=3.0` |
+| `ontobdc[a3]` | pillow, `sentence-transformers>=3.0` |
 
 `pytest` is not a dependency of this package.
 
@@ -82,7 +82,6 @@ These flags are stripped before command routing, so they can be added to any com
 | `ontobdc container --scan [--root <folder>]` | Scans a tree of folders (the current directory by default) for containers, registered or not, and answers each one's name, description and path relative to the root. A container that cannot be read is answered apart. |
 | `ontobdc container --delete <id>` | Unregister a container. Files stay. |
 | `ontobdc container --reconcile [--container <id-or-path>]` | List files the RO-Crate names that are missing on disk, and files of the same name elsewhere, and record the current state in the crate history. |
-| `ontobdc container --remote <http(s)-url>` | Download a remote `.obdc` file into the current directory. An existing file of the same name is not overwritten. |
 | `ontobdc container --create-dataset <title> [--container <id-or-path>]` | Create a dataset. The title must contain a letter or a digit; the folder name is the slug. |
 | `ontobdc container --delete-dataset <name> [--container <id-or-path>] [--purge]` | Unregister a dataset. `--purge` also deletes its folder. |
 | `ontobdc container --attach-dataset <folder> [--container <id-or-path>]` | Register a folder of the container that carries a dataset's metadata (for example one copied from another container), make the dataset the container's own, then refresh. The refresh warns about datasets it finds and does not register. |
@@ -133,8 +132,6 @@ Comments are allowed when the entity facade declares `facade:isCommentable`.
 |---|---|
 | `ontobdc context --entity --inspect` | List every entity brasidatacenter publishes. |
 | `ontobdc context --entity <iri> --inspect` | Print the facade of one entity. |
-| `ontobdc context --term <text> --inspect` | Inspect a value in the context dictionary. |
-| `ontobdc context --suggestion [--container <id-or-path>]` | Suggest an ontology class for each file the RO-Crate lists, from the file paths. |
 
 ### `storage`, `job`, `run`
 
@@ -157,7 +154,7 @@ These commands do nothing unless the other package is installed or a checkout si
 | `ontobdc view ...` | `python -m ontobdc_view` ([ontobdc-view](https://github.com/EliasMPJunior/ontobdc-view)). HTML presentation lives there, not in this package. |
 | `ontobdc ddock ...` | The same package, with the `ddock` token kept (`ontobdc ddock --install` becomes `ontobdc-view ddock --install`). |
 | `ontobdc a3 ...` | `python -m ontobdc_a3` ([ontobdc-a3](https://github.com/EliasMPJunior/ontobdc-a3)). |
-| `ontobdc dev ...` | `python -m ontobdc_dev` ([ontobdc-dev](https://github.com/EliasMPJunior/ontobdc-dev)). `ontobdc dev doc --create ...` adds `--system ontobdc` when `--system` is omitted. |
+| `ontobdc dev ...` | `python -m ontobdc_dev` ([ontobdc-dev](https://github.com/EliasMPJunior/ontobdc-dev)). |
 
 ## Example
 
@@ -187,7 +184,7 @@ src/ontobdc/
   storage/     storage root and on-disk names
   annotate/    annotation commands and the annotation model
   comment/     comment threads
-  context/     facades, dictionary, file-meaning suggestions
+  context/     facades and entity inspection
   job/         jobs
   run/         capability and state-machine runners
   view/        proxy to ontobdc-view

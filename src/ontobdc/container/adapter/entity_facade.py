@@ -24,6 +24,7 @@ class EntityFacadeLocator:
         "http://datacenter.app.br/ontology/tool/ontobdc/facade/ns.ttl#"
     )
     SCHEMA: ClassVar[Namespace] = Namespace("http://schema.org/")
+    SHACL: ClassVar[Namespace] = Namespace("http://www.w3.org/ns/shacl#")
     DATASET_ONTOLOGY: ClassVar[Path] = Path("ontology") / "resource"
     CORE: ClassVar[Namespace] = Namespace("http://datacenter.app.br/ontology/tool/ontobdc/core/ns.ttl#")
 
@@ -163,7 +164,16 @@ class EntityFacadeLocator:
             references_entities=cls._references_entities(graph, subject),
             applies_to_iris=sorted(str(entity_type) for entity_type in graph.objects(subject, cls.FACADE.appliesToType) if isinstance(entity_type, URIRef)),
             labels=cls._labels(graph, subject),
+            minimum_exclusive=cls._optional_text(graph, subject, cls.SHACL.minExclusive),
+            pattern=cls._optional_text(graph, subject, cls.SHACL.pattern),
+            target_class=cls._optional_text(graph, subject, cls.SHACL["class"]),
         )
+
+    @staticmethod
+    def _optional_text(graph: Graph, subject: URIRef, predicate: URIRef) -> Optional[str]:
+        value: Any = graph.value(subject, predicate)
+
+        return None if value is None else str(value)
 
     @classmethod
     def _labels(cls, graph: Graph, subject: URIRef) -> Dict[str, str]:
@@ -227,6 +237,10 @@ class EntityFacadeLocator:
 
         published: List[str] = ContainerEntities._published_types()
         if str(resource_class) in published or str(resource_class) == str(cls.CORE.DataEntity):
+            return True
+
+        # An entity type of an addon is not published by BrasidataCenter: its own ontology says it is a data entity.
+        if (resource_class, RDFS.subClassOf, cls.CORE.DataEntity) in graph:
             return True
 
         library: BrasidataCenterOntologyLibrary = BrasidataCenterOntologyLibrary()
