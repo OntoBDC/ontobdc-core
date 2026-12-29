@@ -83,7 +83,8 @@ class StorageContainerMetadataPersisterCapability(PersisterCapability):
             )
 
         repository: StorageContainerRepositoryPort = StorageContainerRepository(
-            container_id
+            container_id,
+            context.root_path,
         )
         repository.write(metadata)
 

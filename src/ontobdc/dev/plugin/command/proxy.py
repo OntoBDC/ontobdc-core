@@ -6,6 +6,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import Dict, Iterable, List, NoReturn, Optional
 
+from ontobdc.dev import DESCRIPTION
 from ontobdc.cli.domain.model.command import CliCommandMetadata
 from ontobdc.cli.domain.port.command import CliCommandPort
 from ontobdc.cli.domain.request.command import CliCommandRequest
@@ -21,7 +22,7 @@ class DevProxyCommand(CliCommandPort):
     METADATA: CliCommandMetadata = CliCommandMetadata(
         id="dev",
         logical_component="dev",
-        description="Delegate dev commands to the ontobdc-dev workspace CLI.",
+        description=DESCRIPTION["en"],
         arguments=[
             {
                 "accepts": ["dev"],

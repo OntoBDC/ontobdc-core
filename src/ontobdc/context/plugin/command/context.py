@@ -1,5 +1,6 @@
 from typing import Any, ClassVar, Dict, List, Tuple, Type
 
+from ontobdc.context import DESCRIPTION
 from ontobdc.cli.adapter.tree import CommandTreeAdapter
 from ontobdc.cli.adapter.logger import NullLogRepository
 from ontobdc.shared.adapter.loader import CommandLoader
@@ -22,8 +23,14 @@ class ContextBaseCommand(CliCommandPort, LoggerAwarePort):
     METADATA: CliCommandMetadata = CliCommandMetadata(
         id="context_base",
         logical_component="context",
-        description="Base context command handler.",
+        description=DESCRIPTION["en"],
         depends_on=None,
+        arguments=[
+            {
+                "accepts": ["--help", "-h"],
+                "description": "Print the tree of commands registered under the ``context`` logical component of OntoBDC.",
+            },
+        ],
     )
 
     COMPONENT: ClassVar[str] = "context"

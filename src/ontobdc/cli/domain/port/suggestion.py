@@ -1,16 +1,34 @@
 from abc import ABC, abstractmethod
-from typing import List
+from typing import Dict, List
 
 
 class CommandSuggestionPort(ABC):
     """
-    Port for finding the commands closest to what a user typed.
+    Port for answering an invocation no command accepted: what is wrong with it, and what was probably meant.
     """
+
+    @abstractmethod
+    def problems(self, command_args: List[str]) -> List[str]:
+        """
+        Return what is wrong with the given arguments, one sentence for each thing: a flag that does not exist or
+        that the command does not take, one that lacks its value, one that was not given.
+
+        Empty when the shape of the invocation is not what is wrong.
+        """
+        ...
+
+    @abstractmethod
+    def examples(self, command_args: List[str]) -> List[Dict[str, str]]:
+        """
+        Return the examples declared for the component named by the first argument, each with its ``description`` and
+        the ``command`` ready to be copied.
+        """
+        ...
 
     @abstractmethod
     def suggest(self, command_args: List[str]) -> List[str]:
         """
-        Return the commands closest to the given arguments, best first.
+        Return the forms of the commands closest to the given arguments, best first.
 
         Empty when nothing is close enough to be worth showing: a wrong
         guess costs the reader more than no guess at all.

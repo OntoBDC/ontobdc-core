@@ -56,6 +56,7 @@ class AnnotationExportCommand(CliCommandPort):
             },
             {
                 "accepts": ["--only"],
+                "optional": True,
                 "valued": True,
                 "parameter": "export_only",
                 "description": (
@@ -67,6 +68,7 @@ class AnnotationExportCommand(CliCommandPort):
             },
             {
                 "accepts": ["--output"],
+                "optional": True,
                 "valued": True,
                 "parameter": "export_output_path",
                 "description": "Where to write the file. When omitted it is left with the ETL files.",
@@ -74,6 +76,7 @@ class AnnotationExportCommand(CliCommandPort):
             },
             {
                 "accepts": ["--language"],
+                "optional": True,
                 "valued": True,
                 "parameter": "export_language",
                 "description": "Language of the words in the file (en, pt-br, es-es). Default: en.",
@@ -81,6 +84,7 @@ class AnnotationExportCommand(CliCommandPort):
             },
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (

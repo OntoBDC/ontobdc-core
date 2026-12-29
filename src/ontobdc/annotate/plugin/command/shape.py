@@ -48,12 +48,14 @@ class AnnotationShapeCommand(CliCommandPort):
             },
             {
                 "accepts": ["--param"],
+                "optional": True,
                 "valued": True,
                 "description": "A number of the shape as name=value, such as radius=2. Repeat it for each.",
                 "type": "str",
             },
             {
                 "accepts": ["--stroke"],
+                "optional": True,
                 "valued": True,
                 "parameter": Request.STROKE_KEY,
                 "description": "Colour of the border, as #rrggbb.",
@@ -61,6 +63,7 @@ class AnnotationShapeCommand(CliCommandPort):
             },
             {
                 "accepts": ["--stroke-width"],
+                "optional": True,
                 "valued": True,
                 "parameter": Request.STROKE_WIDTH_KEY,
                 "description": "Width of the border, a number above zero.",
@@ -68,6 +71,7 @@ class AnnotationShapeCommand(CliCommandPort):
             },
             {
                 "accepts": ["--fill"],
+                "optional": True,
                 "valued": True,
                 "parameter": Request.FILL_KEY,
                 "description": "Colour of the fill, as #rrggbb.",
@@ -75,6 +79,7 @@ class AnnotationShapeCommand(CliCommandPort):
             },
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (

@@ -2,6 +2,9 @@ from typing import Any, Dict, List, Tuple
 from dataclasses import dataclass, field
 
 from ontobdc.cli.domain.port.widget import Widget
+from ontobdc.shared.adapter.tree_style import TreeStyle
+from ontobdc.shared.adapter.terminal_text import TerminalTextMetrics
+from ontobdc.shared.adapter.terminal_color import TerminalColor
 
 _ICONS: Dict[str, str] = {
     "root": "📦",
@@ -36,7 +39,7 @@ class TreeWidget(Widget):
         lines: List[str] = []
         root_icon: str = _ICONS.get(str(self.root.get("kind") or "root"), "")
         root_name: str = str(self.root.get("name") or "")
-        lines.append(f"{root_icon}  {root_name}".strip())
+        lines.append(f"{root_icon}  {TreeStyle.title(root_name)}".strip())
         self._render_children(self.root.get("children") or [], "", lines)
         return [self._fit(line, width) for line in lines]
 
@@ -52,9 +55,10 @@ class TreeWidget(Widget):
             branch: str = "└── " if is_last else "├── "
             icon: str = _ICONS.get(str(node.get("kind") or "file"), "")
             name: str = str(node.get("name") or "")
-            label: str = f"{icon}  {name}" if icon else name
-            lines.append(f"{prefix}{branch}{label}".rstrip())
             children: List[Dict[str, Any]] = node.get("children") or []
+            styled_name: str = TreeStyle.name(name) if children else name
+            label: str = f"{icon}  {styled_name}" if icon else styled_name
+            lines.append(f"{TreeStyle.detail(prefix + branch)}{label}".rstrip())
             if children:
                 extension: str = "    " if is_last else "│   "
                 self._render_children(children, prefix + extension, lines)
@@ -68,10 +72,10 @@ class TreeWidget(Widget):
                     and not is_last
                     and str(node.get("kind") or "") in breathing_kinds
                 ):
-                    lines.append(f"{prefix}│")
+                    lines.append(TreeStyle.detail(f"{prefix}│"))
 
     @staticmethod
     def _fit(line: str, width: int) -> str:
-        if len(line) > width:
-            return line[: max(0, width - 1)] + "…"
+        if len(TerminalColor.ANSI_ESCAPE_REGEX.sub("", line)) > width:
+            return TerminalTextMetrics.truncate_visible(line, width - 1) + TerminalColor.RESET + "…"
         return line

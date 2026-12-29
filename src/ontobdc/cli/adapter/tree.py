@@ -1,6 +1,7 @@
 
 import importlib
 import os
+import re
 import shutil
 import subprocess
 import textwrap
@@ -21,7 +22,7 @@ from typing import (
 from ontobdc.shared.adapter.loader import CommandLoader
 from ontobdc.cli.domain.port.logger import LogRepositoryPort
 from ontobdc.cli.domain.port.command import CliCommandPort
-from ontobdc.shared.adapter.terminal_color import TerminalColor
+from ontobdc.shared.adapter.tree_style import TreeStyle
 from ontobdc.shared.adapter.terminal_text import TerminalTextMetrics
 from ontobdc.cli.domain.model.command import CliCommandMetadata
 
@@ -35,6 +36,11 @@ class TerminalTreeAdapter:
     """
 
     _FLAG_PREFIX: ClassVar[str] = "-"
+    _LABEL_INDENT: ClassVar[str] = "  "
+    # A usage is broken before a flag, so a flag stays with its value: `--a <value>` / `--b <value>`.
+    _LABEL_BREAK: ClassVar["re.Pattern[str]"] = re.compile(r" (?=[-{]|\[(?!<))")
+    #: The frame of the panel the tree is drawn in, and the gap at its right.
+    _FRAME_WIDTH: ClassVar[int] = 5
 
     def __init__(
         self,
@@ -53,10 +59,6 @@ class TerminalTreeAdapter:
         self._connector_leaf: str = connector_leaf
         self._prefix_branch: str = prefix_branch
         self._prefix_leaf: str = prefix_leaf
-
-    @staticmethod
-    def default_flag_styler(token: str) -> str:
-        return token
 
     @classmethod
     def paths_to_trie(
@@ -79,6 +81,25 @@ class TerminalTreeAdapter:
             for token in path:
                 node = node.setdefault(token, {})
         return trie
+
+    @classmethod
+    def _wrap_label(cls, label: str, prefix: str) -> List[str]:
+        """
+        The lines a label takes in the terminal: it is broken before a flag and never cut, because a usage that
+        misses the end of a flag is read as another flag.
+        """
+        width: int = (
+            shutil.get_terminal_size().columns - cls._FRAME_WIDTH
+            - TerminalTextMetrics.visible_width(prefix) - len(cls._LABEL_INDENT)
+        )
+        lines: List[str] = []
+        for piece in cls._LABEL_BREAK.split(label):
+            if lines and TerminalTextMetrics.visible_width(f"{lines[-1]} {piece}") <= width:
+                lines[-1] = f"{lines[-1]} {piece}"
+                continue
+            lines.append(piece)
+
+        return lines
 
     def render_paths(self, paths: List[List[str]]) -> str:
         return self.render_trie(self.paths_to_trie(paths))
@@ -112,7 +133,7 @@ class TerminalTreeAdapter:
         dict) has full control over every visible string in the final
         output.
         """
-        lines: List[str] = [self._root_label]
+        lines: List[str] = [TreeStyle.title(self._root_label)]
 
         def style_token(token: str) -> str:
             if self._piece_separator not in token:
@@ -131,11 +152,13 @@ class TerminalTreeAdapter:
                 connector: str = (
                     self._connector_leaf if is_last else self._connector_branch
                 )
-                styled_key: str = style_token(key)
-                lines.append(f"{prefix}{connector}{styled_key}")
                 child_prefix: str = prefix + (
                     self._prefix_leaf if is_last else self._prefix_branch
                 )
+                label_lines: List[str] = self._wrap_label(key, child_prefix)
+                lines.append(f"{TreeStyle.detail(prefix + connector)}{style_token(label_lines[0])}")
+                for label_line in label_lines[1:]:
+                    lines.append(f"{TreeStyle.detail(child_prefix)}{style_token(self._LABEL_INDENT + label_line)}")
                 meta: Dict[str, Any] = node[key]
                 if not isinstance(meta, dict):
                     raise TypeError(
@@ -148,17 +171,16 @@ class TerminalTreeAdapter:
                     prefix_visible_width: int = TerminalTextMetrics.visible_width(
                         child_prefix
                     )
-                    box_frame_and_right_gap: int = 5
                     wrap_width: int = (
                         terminal_columns
-                        - box_frame_and_right_gap
+                        - self._FRAME_WIDTH
                         - prefix_visible_width
                     )
                     if wrap_width < 1:
                         raise ValueError(
                             "Computed description wrap width is less than 1 "
                             f"(columns={terminal_columns}, prefix_width="
-                            f"{prefix_visible_width}, gap={box_frame_and_right_gap})."
+                            f"{prefix_visible_width}, gap={self._FRAME_WIDTH})."
                         )
                     collapsed: str = " ".join(raw_description.split())
                     all_lines: List[str] = []
@@ -189,12 +211,7 @@ class TerminalTreeAdapter:
                         while cursor < total and collapsed[cursor] == " ":
                             cursor += 1
                     for wrapped_line in all_lines:
-                        lines.append(
-                            f"{child_prefix}"
-                            f"{TerminalColor.GRAY}"
-                            f"{wrapped_line}"
-                            f"{TerminalColor.RESET}"
-                        )
+                        lines.append(TreeStyle.detail(child_prefix + wrapped_line))
                 child: Dict[str, Dict[str, Any]] = {
                     child_key: child_value
                     for child_key, child_value in meta.items()
@@ -249,7 +266,7 @@ class CommandTreeAdapter:
         """The renderer of the tree of the commands, with the root named after the program."""
         return TerminalTreeAdapter(
             root_label=root_label,
-            flag_styler=TerminalTreeAdapter.default_flag_styler,
+            flag_styler=TreeStyle.name,
             piece_separator=" | ",
             connector_branch="├── ",
             connector_leaf="└── ",
@@ -366,8 +383,8 @@ class CommandTreeAdapter:
         """
         The commands discovered, as data: for each one the program it runs under, its module, its id and description, and
         its arguments, each with the flags it accepts, whether it takes a value, whether it is optional, what the value
-        is called and what the argument does. It is what the tree of the commands is drawn from, and what a caller that is
-        not a terminal reads in place of the drawing.
+        is called and what the argument does, and the examples of it. It is what the tree of the commands is drawn from,
+        and what a caller that is not a terminal reads in place of the drawing.
         """
         entries: List[Dict[str, Any]] = []
         module: str
@@ -385,12 +402,14 @@ class CommandTreeAdapter:
                             "accepts": list(argument["accepts"]),
                             "valued": bool(argument.get("valued", False)),
                             "optional": bool(argument.get("optional", False)),
+                            "value_optional": bool(argument.get("value_optional", False)),
                             "description": str(argument["description"]),
                             "parameter": str(argument["parameter"]) if argument.get("parameter") else None,
                             "type": str(argument["type"]) if argument.get("type") else None,
                         }
                         for argument in metadata.arguments
                     ],
+                    "examples": [dict(example) for example in metadata.examples],
                 })
         return entries
 
@@ -425,6 +444,7 @@ class CommandTreeAdapter:
                         "flag": "|".join(argument["accepts"]),
                         "valued": argument["valued"],
                         "optional": argument["optional"],
+                        "value_optional": argument["value_optional"],
                         "description": argument["description"],
                         "parameter": argument["parameter"],
                         "type": argument["type"],
@@ -532,6 +552,7 @@ class CommandTreeAdapter:
                         "flag": "|".join(accepts),
                         "valued": valued,
                         "optional": optional,
+                        "value_optional": bool(argument_definition.get("value_optional", False)),
                         "description": str(description_raw),
                         "parameter": str(parameter_raw) if parameter_raw else None,
                         "type": str(type_raw) if type_raw else None,
@@ -566,6 +587,8 @@ class CommandTreeAdapter:
 
           - multi-form arguments (``len(accepts) > 1``) are wrapped in
             ``{a|b|c}``;
+          - an argument whose flag may come without a value (``value_optional:
+            True``) shows the value in brackets, ``--entity [<value>]``;
           - optional arguments (explicit ``optional: True`` on the argument
             definition) are additionally wrapped in ``[ … ]`` so a
             multi-form optional valued argument ends up as
@@ -592,7 +615,7 @@ class CommandTreeAdapter:
                 for arg in command_info["arguments"]:
                     flag: str = arg["flag"]
                     if arg["valued"]:
-                        flag = f"{flag} <value>"
+                        flag = f"{flag} [<value>]" if arg["value_optional"] else f"{flag} <value>"
                     is_multi_form: bool = "|" in arg["flag"]
                     is_optional: bool = arg["optional"]
                     if is_multi_form:

@@ -41,6 +41,7 @@ class ContainerMoveCommand(CliCommandPort, LoggerAwarePort):
             },
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (

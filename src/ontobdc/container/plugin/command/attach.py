@@ -56,6 +56,7 @@ class ContainerAttachCommand(CliCommandPort, LoggerAwarePort):
                     "--container-path",
                     "--container",
                 ],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (
@@ -67,6 +68,7 @@ class ContainerAttachCommand(CliCommandPort, LoggerAwarePort):
             },
             {
                 "accepts": ["--config"],
+                "optional": True,
                 "valued": True,
                 "parameter": "config",
                 "description": (

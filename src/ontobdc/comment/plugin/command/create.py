@@ -46,6 +46,7 @@ class CommentCreateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--author"],
+                "optional": True,
                 "valued": True,
                 "parameter": "comment_author",
                 "description": "Who says it. When omitted, the comment has no author.",
@@ -53,6 +54,7 @@ class CommentCreateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--reply-to"],
+                "optional": True,
                 "valued": True,
                 "parameter": "comment_reply_to",
                 "description": "Global id of the comment of the thread this one answers.",
@@ -60,6 +62,7 @@ class CommentCreateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (

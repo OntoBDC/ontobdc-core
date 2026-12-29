@@ -32,6 +32,7 @@ class ContainerScanCommand(CliCommandPort):
             {
                 "accepts": ["--root"],
                 "valued": True,
+                "optional": True,
                 "parameter": "scan_root",
                 "description": "The folder the scan starts from. When omitted, the current working directory.",
                 "type": "str",

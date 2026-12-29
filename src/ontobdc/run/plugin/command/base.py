@@ -1,5 +1,6 @@
 from typing import Any, ClassVar, Dict, List, Tuple, Type
 
+from ontobdc.run import DESCRIPTION
 from ontobdc.cli.adapter.tree import CommandTreeAdapter
 from ontobdc.cli.adapter.logger import NullLogRepository
 from ontobdc.shared.adapter.loader import CommandLoader
@@ -22,7 +23,7 @@ class RunBaseCommand(CliCommandPort, LoggerAwarePort):
     METADATA: CliCommandMetadata = CliCommandMetadata(
         id="run_base",
         logical_component="run",
-        description="Base run component command handler.",
+        description=DESCRIPTION["en"],
         depends_on=None,
         arguments=[
             {

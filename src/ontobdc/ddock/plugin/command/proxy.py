@@ -6,6 +6,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import ClassVar, Dict, Iterable, List, NoReturn, Optional
 
+from ontobdc.ddock import DESCRIPTION
 from ontobdc.cli.domain.model.command import CliCommandMetadata
 from ontobdc.cli.domain.port.command import CliCommandPort
 from ontobdc.cli.domain.request.command import CliCommandRequest
@@ -18,7 +19,7 @@ class DdockProxyCommand(CliCommandPort):
     METADATA: CliCommandMetadata = CliCommandMetadata(
         id="ddock",
         logical_component="ddock",
-        description="Delegate ddock commands to the ontobdc-view workspace CLI.",
+        description=DESCRIPTION["en"],
         arguments=[
             {
                 "accepts": ["ddock"],

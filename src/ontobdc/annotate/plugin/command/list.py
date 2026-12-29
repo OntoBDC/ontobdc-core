@@ -37,6 +37,7 @@ class AnnotationListCommand(CliCommandPort):
         arguments=[
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (
@@ -48,6 +49,7 @@ class AnnotationListCommand(CliCommandPort):
             },
             {
                 "accepts": ["--type"],
+                "optional": True,
                 "valued": True,
                 "parameter": "annotation_type",
                 "description": (
@@ -58,6 +60,7 @@ class AnnotationListCommand(CliCommandPort):
             },
             {
                 "accepts": ["--open"],
+                "optional": True,
                 "description": (
                     "List only the annotations that are not completed."
                 ),

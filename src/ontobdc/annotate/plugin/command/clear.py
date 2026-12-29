@@ -54,6 +54,7 @@ class AnnotationClearCommand(CliCommandPort):
             },
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (

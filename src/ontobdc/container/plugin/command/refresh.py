@@ -32,9 +32,16 @@ class ContainerRefreshCommand(CliCommandPort, LoggerAwarePort):
         description="Refresh a registered container from the files it holds.",
         arguments=[
             {
+                "accepts": ["--refresh"],
+                "valued": False,
+                "description": "Rebuild the datasets, the Data Package and the RO-Crate of the container from the files it holds.",
+                "type": "bool",
+            },
+            {
                 "accepts": [
                     "--config",
                 ],
+                "optional": True,
                 "valued": True,
                 "parameter": "config",
                 "description": (
@@ -50,6 +57,7 @@ class ContainerRefreshCommand(CliCommandPort, LoggerAwarePort):
                 "accepts": [
                     "--container",
                 ],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (

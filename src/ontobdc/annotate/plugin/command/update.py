@@ -52,6 +52,7 @@ class AnnotationUpdateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (
@@ -63,6 +64,7 @@ class AnnotationUpdateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--type"],
+                "optional": True,
                 "valued": True,
                 "parameter": "annotation_type",
                 "description": "New type of the annotation.",
@@ -70,6 +72,7 @@ class AnnotationUpdateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--title"],
+                "optional": True,
                 "valued": True,
                 "parameter": "annotation_title",
                 "description": "New title of the annotation.",
@@ -77,6 +80,7 @@ class AnnotationUpdateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--text"],
+                "optional": True,
                 "valued": True,
                 "parameter": "annotation_text",
                 "description": "New text of the annotation.",
@@ -84,6 +88,7 @@ class AnnotationUpdateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--author"],
+                "optional": True,
                 "valued": True,
                 "parameter": "annotation_author",
                 "description": "New author of the annotation.",
@@ -91,6 +96,7 @@ class AnnotationUpdateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--related"],
+                "optional": True,
                 "valued": True,
                 "description": (
                     "File of the container the annotation refers to; repeat "
@@ -100,6 +106,7 @@ class AnnotationUpdateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--completed-at"],
+                "optional": True,
                 "valued": True,
                 "parameter": "annotation_completed_at",
                 "description": "Completion date and time in ISO 8601 format. Optional.",

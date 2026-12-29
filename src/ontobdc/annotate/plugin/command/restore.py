@@ -59,6 +59,7 @@ class AnnotationRestoreGeometryCommand(CliCommandPort):
             },
             {
                 "accepts": ["--shape"],
+                "optional": True,
                 "valued": True,
                 "parameter": Request.SHAPE_KEY,
                 "description": "The shape it was made as, when it was made as one.",
@@ -66,6 +67,7 @@ class AnnotationRestoreGeometryCommand(CliCommandPort):
             },
             {
                 "accepts": ["--stroke"],
+                "optional": True,
                 "valued": True,
                 "parameter": Request.STROKE_KEY,
                 "description": "Colour of the border, as #rrggbb.",
@@ -73,6 +75,7 @@ class AnnotationRestoreGeometryCommand(CliCommandPort):
             },
             {
                 "accepts": ["--stroke-width"],
+                "optional": True,
                 "valued": True,
                 "parameter": Request.STROKE_WIDTH_KEY,
                 "description": "Width of the border, a number above zero.",
@@ -80,6 +83,7 @@ class AnnotationRestoreGeometryCommand(CliCommandPort):
             },
             {
                 "accepts": ["--fill"],
+                "optional": True,
                 "valued": True,
                 "parameter": Request.FILL_KEY,
                 "description": "Colour of the fill, as #rrggbb, or none for no fill.",
@@ -87,6 +91,7 @@ class AnnotationRestoreGeometryCommand(CliCommandPort):
             },
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (

@@ -120,15 +120,17 @@ class CliCommandArgumentExceptionResponseBuilder:
     """
     Turn a rejected invocation into the response the user reads.
 
-    Beyond naming the failure, the builder asks the suggestion port which
-    registered commands come closest to what was typed, so a mistyped flag
-    is answered with the forms the CLI really accepts instead of a bare
-    refusal. Nothing is suggested when the exception carries no arguments —
-    a command that refused a *value* was itself the right command — nor
-    when no registered form is close enough to be worth showing.
+    Beyond naming the failure, the builder asks the suggestion port what is
+    wrong with what was typed, which registered commands come closest to it
+    and the examples of that component, so the reader can correct the
+    invocation instead of guessing another. Nothing of it is said when the
+    exception carries no arguments: a command that refused a *value* was
+    itself the right command.
     """
 
+    PROBLEMS_KEY: str = "problems"
     SUGGESTION_KEY: str = "did you mean"
+    EXAMPLES_KEY: str = "examples"
     USAGE_KEY: str = "usage"
     UNSET_FLAGS_KEY: str = "flags_not_set"
     NEXT_STEPS_KEY: str = "next_steps"
@@ -144,6 +146,11 @@ class CliCommandArgumentExceptionResponseBuilder:
     def build(self) -> ExceptionCommandResponse:
         content: Dict[str, Any] = {"error": str(self._exception)}
 
+        command_args: Optional[List[str]] = self._exception.command_args
+        problems: List[str] = self._suggestion.problems(command_args) if command_args else []
+        if problems:
+            content[self.PROBLEMS_KEY] = problems
+
         suggested_commands: List[str] = self._suggested_commands()
         if suggested_commands:
             content[self.SUGGESTION_KEY] = suggested_commands
@@ -155,6 +162,11 @@ class CliCommandArgumentExceptionResponseBuilder:
         usage: List[str] = self._usage()
         if usage:
             content[self.USAGE_KEY] = usage
+
+        examples: List[Dict[str, str]] = self._suggestion.examples(command_args) if command_args else []
+        if examples:
+            content[self.EXAMPLES_KEY] = examples
+
         executable: str = self._suggestion.executable
         content[self.NEXT_STEPS_KEY] = [
             f"List the commands: {executable} --help",

@@ -49,6 +49,7 @@ class ContainerEntityDatasetCommand(CliCommandPort):
             },
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (
@@ -106,7 +107,6 @@ class ContainerEntityDatasetCommand(CliCommandPort):
                 EntityWriteRequest.ENTITY_IRI_KEY,
                 EntityWriteRequest.DATASET_PATH_KEY,
                 EntityWriteRequest.FACADE_KEY,
-                "dataset_title",
             ]
             context.set_parameter_value(EntityWriteRequest.CONTAINER_PATH_KEY, str(container_path))
             context.set_parameter_value(EntityWriteRequest.ENTITY_IRI_KEY, entity_iri)

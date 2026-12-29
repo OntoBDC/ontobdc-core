@@ -31,6 +31,7 @@ class ContainerEntityListCommand(CliCommandPort):
         arguments=[
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (

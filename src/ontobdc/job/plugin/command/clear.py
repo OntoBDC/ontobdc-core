@@ -19,6 +19,7 @@ class JobClearCommand(JobDeleteCommand):
         arguments=[
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (

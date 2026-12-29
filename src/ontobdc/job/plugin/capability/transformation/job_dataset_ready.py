@@ -54,7 +54,6 @@ class JobDatasetReadyCapability(TransactionCapability):
                 EntityWriteRequest.ENTITY_IRI_KEY,
                 EntityWriteRequest.DATASET_PATH_KEY,
                 EntityWriteRequest.FACADE_KEY,
-                "dataset_title",
             ]
             context.set_parameter_value(EntityWriteRequest.ENTITY_IRI_KEY, JobStore.ENTITY_IRI)
             try:

@@ -31,6 +31,7 @@ class JobListCommand(CliCommandPort):
         arguments=[
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (
@@ -51,6 +52,7 @@ class JobListCommand(CliCommandPort):
             },
             {
                 "accepts": ["--finished"],
+                "optional": True,
                 "description": (
                     "With --list, list the jobs that have finished: the ones whose run has a status the "
                     "job ontology lists as finished."
@@ -58,6 +60,7 @@ class JobListCommand(CliCommandPort):
             },
             {
                 "accepts": ["--all"],
+                "optional": True,
                 "description": "With --list, list every job, finished or not.",
             },
         ],

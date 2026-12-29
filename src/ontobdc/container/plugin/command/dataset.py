@@ -29,9 +29,17 @@ class ContainerCreateDatasetCommand(CliCommandPort):
         description="Create a new dataset inside a selected container.",
         arguments=[
             {
+                "accepts": ["--create-dataset"],
+                "valued": True,
+                "parameter": "dataset_title",
+                "description": "Title of the dataset to create. The name of its folder is made from it.",
+                "type": "str",
+            },
+            {
                 "accepts": [
                     "--container",
                 ],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (

@@ -85,7 +85,8 @@ class StorageContainerDataLoaderCapability(DataLoaderCapability):
         )
 
         repository: StorageContainerRepositoryPort = StorageContainerRepository(
-            container_id
+            container_id,
+            context.root_path,
         )
 
         return repository.to_json()

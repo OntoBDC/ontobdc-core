@@ -20,13 +20,15 @@ from ontobdc.shared.domain.model.facade import FacadeField, ResourceFacade
 
 class StorageContainerRepository(StorageContainerRepositoryPort):
     """
-    Repository adapter for a selected storage container.
+    Repository adapter for a selected storage container, read from the storage index of the given root.
     """
 
     def __init__(
         self,
         container_id: str,
+        root_path: str,
     ) -> None:
+        self._root_path: str = root_path
         self._container_id: str = container_id.strip()
         if not self._container_id:
             raise ValueError("Container id cannot be empty.")
@@ -121,7 +123,7 @@ class StorageContainerRepository(StorageContainerRepositoryPort):
 
     def _load(self) -> Graph:
         storage_graph: LoadedStorageGraph = LoadedStorageGraph(
-            StorageFileLocator.resolve()
+            StorageFileLocator.resolve(self._root_path)
         )
         container_value: Optional[Tuple[URIRef, str, str]] = (
             storage_graph.get_container_by_id(self.id)

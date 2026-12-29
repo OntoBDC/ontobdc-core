@@ -20,6 +20,8 @@ from ontobdc.container.plugin.machine.dataset_create.machine import (
 
 
 class DatasetFoundCapability(TransactionCapability):
+    DATASET_CREATE_TITLE_KEY: str = "dataset_title"
+
     METADATA = CapabilityMetadata(
         id="org.ontobdc.container.plugin.capability.transformation.target.dataset_found",
         version="1.0.0",
@@ -60,8 +62,16 @@ class DatasetFoundCapability(TransactionCapability):
             )
 
         context.set_parameter_value(EntityWriteRequest.DATASET_PATH_KEY, str(dataset_path))
-        context.set_parameter_value(EntityWriteRequest.DATASET_TITLE_KEY, dataset_title)
-        DatasetCreateStateTransitionHandler(context).execute()
+        # The creation of a dataset reads its title from here, and what the caller had here is given back.
+        title_given: bool = context.has_parameter(self.DATASET_CREATE_TITLE_KEY)
+        previous_title: Any = context.get_parameter_value(self.DATASET_CREATE_TITLE_KEY) if title_given else None
+        context.set_parameter_value(self.DATASET_CREATE_TITLE_KEY, dataset_title)
+        try:
+            DatasetCreateStateTransitionHandler(context).execute()
+        finally:
+            context.delete_parameter(self.DATASET_CREATE_TITLE_KEY)
+            if title_given:
+                context.set_parameter_value(self.DATASET_CREATE_TITLE_KEY, previous_title)
         if make_dataset_structure(dataset_path=str(dataset_path)) != 0:
             raise RuntimeError(
                 f"Failed to make the structure of the dataset at {dataset_path}."

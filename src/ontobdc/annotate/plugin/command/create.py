@@ -41,6 +41,7 @@ class AnnotationCreateCommand(CliCommandPort):
         arguments=[
             {
                 "accepts": ["--type"],
+                "optional": True,
                 "valued": True,
                 "parameter": "annotation_type",
                 "description": (
@@ -63,6 +64,7 @@ class AnnotationCreateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (
@@ -74,6 +76,7 @@ class AnnotationCreateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--related"],
+                "optional": True,
                 "valued": True,
                 "description": (
                     "File of the container the annotation refers to, other "
@@ -84,6 +87,7 @@ class AnnotationCreateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--text"],
+                "optional": True,
                 "valued": True,
                 "parameter": "annotation_text",
                 "description": "Text of the annotation. Optional.",
@@ -91,6 +95,7 @@ class AnnotationCreateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--author"],
+                "optional": True,
                 "valued": True,
                 "parameter": "annotation_author",
                 "description": "Author of the annotation. Optional.",
@@ -98,6 +103,7 @@ class AnnotationCreateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--completed-at"],
+                "optional": True,
                 "valued": True,
                 "parameter": "annotation_completed_at",
                 "description": "Completion date and time in ISO 8601 format. Optional.",

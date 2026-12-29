@@ -32,6 +32,7 @@ class CommentUpdateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--text"],
+                "optional": True,
                 "valued": True,
                 "parameter": "comment_text",
                 "description": "What the comment says from now on.",
@@ -39,6 +40,7 @@ class CommentUpdateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--author"],
+                "optional": True,
                 "valued": True,
                 "parameter": "comment_author",
                 "description": "Who says it from now on.",
@@ -46,6 +48,7 @@ class CommentUpdateCommand(CliCommandPort):
             },
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (

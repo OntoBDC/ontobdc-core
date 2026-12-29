@@ -1,5 +1,6 @@
 from typing import Any, ClassVar, Dict, List, Tuple, Type
 
+from ontobdc.storage import DESCRIPTION
 from ontobdc.cli.adapter.tree import CommandTreeAdapter
 from ontobdc.cli.adapter.logger import NullLogRepository
 from ontobdc.shared.adapter.loader import CommandLoader
@@ -22,7 +23,7 @@ class StorageBaseCommand(CliCommandPort, LoggerAwarePort):
     METADATA: CliCommandMetadata = CliCommandMetadata(
         id="storage_base",
         logical_component="storage",
-        description="Base storage component command handler.",
+        description=DESCRIPTION["en"],
         depends_on=None,
         arguments=[
             {

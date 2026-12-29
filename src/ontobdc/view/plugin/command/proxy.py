@@ -6,6 +6,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import Dict, Iterable, List, NoReturn, Optional
 
+from ontobdc.view import DESCRIPTION
 from ontobdc.cli.domain.model.command import CliCommandMetadata
 from ontobdc.cli.domain.port.command import CliCommandPort
 from ontobdc.cli.domain.request.command import CliCommandRequest
@@ -18,7 +19,7 @@ class ViewProxyCommand(CliCommandPort):
     METADATA: CliCommandMetadata = CliCommandMetadata(
         id="view",
         logical_component="view",
-        description="Delegate view commands to the ontobdc-view workspace CLI.",
+        description=DESCRIPTION["en"],
         arguments=[
             {
                 "accepts": ["view"],

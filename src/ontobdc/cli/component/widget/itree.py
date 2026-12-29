@@ -20,6 +20,7 @@ _ICONS: Dict[str, str] = {
     "config": "⚙️",
     "entity": "◆",
     "time": "⏳",
+    "value": "▪",
     "drawing": "📐",
     "model": "🧊",
 }
@@ -571,3 +572,6 @@ class InteractiveTreeWidget(Widget):
             plugin_root_packages=self.plugin_root_packages,
         )
         app.run(headless=False)
+        # Textual prints the error that stopped the application and returns as if the person had quit.
+        if app.return_code:
+            raise RuntimeError("The interactive tree stopped with an error, which is printed above.")

@@ -6,6 +6,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import Dict, Iterable, List, NoReturn, Optional
 
+from ontobdc.a3 import DESCRIPTION
 from ontobdc.cli.domain.model.command import CliCommandMetadata
 from ontobdc.cli.domain.port.command import CliCommandPort
 from ontobdc.cli.domain.request.command import CliCommandRequest
@@ -18,7 +19,7 @@ class A3ProxyCommand(CliCommandPort):
     METADATA: CliCommandMetadata = CliCommandMetadata(
         id="a3",
         logical_component="a3",
-        description="Delegate a3 commands to the ontobdc-a3 workspace CLI.",
+        description=DESCRIPTION["en"],
         arguments=[
             {
                 "accepts": ["a3"],

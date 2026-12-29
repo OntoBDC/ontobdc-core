@@ -46,6 +46,7 @@ class AnnotationStyleGeometryCommand(CliCommandPort):
             },
             {
                 "accepts": ["--stroke"],
+                "optional": True,
                 "valued": True,
                 "parameter": Request.STROKE_KEY,
                 "description": "Colour of the border, as #rrggbb.",
@@ -53,6 +54,7 @@ class AnnotationStyleGeometryCommand(CliCommandPort):
             },
             {
                 "accepts": ["--stroke-width"],
+                "optional": True,
                 "valued": True,
                 "parameter": Request.STROKE_WIDTH_KEY,
                 "description": "Width of the border, a number above zero.",
@@ -60,6 +62,7 @@ class AnnotationStyleGeometryCommand(CliCommandPort):
             },
             {
                 "accepts": ["--fill"],
+                "optional": True,
                 "valued": True,
                 "parameter": Request.FILL_KEY,
                 "description": "Colour of the fill, as #rrggbb, or none for no fill.",
@@ -67,6 +70,7 @@ class AnnotationStyleGeometryCommand(CliCommandPort):
             },
             {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (

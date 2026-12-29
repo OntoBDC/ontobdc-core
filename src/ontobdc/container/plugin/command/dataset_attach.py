@@ -41,7 +41,15 @@ class ContainerAttachDatasetCommand(CliCommandPort):
         description="Attach a dataset a selected container holds and does not register.",
         arguments=[
             {
+                "accepts": ["--attach-dataset"],
+                "valued": True,
+                "parameter": "dataset_folder",
+                "description": "Name of the folder of the dataset, which is directly in the container.",
+                "type": "str",
+            },
+            {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (

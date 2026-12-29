@@ -31,9 +31,16 @@ class ContainerHealthCommand(CliCommandPort):
         depends_on=None,
         arguments=[
             {
+                "accepts": ["--health"],
+                "valued": False,
+                "description": "Verify what the container declares against the files it holds.",
+                "type": "bool",
+            },
+            {
                 "accepts": [
                     "--config",
                 ],
+                "optional": True,
                 "valued": True,
                 "parameter": "config",
                 "description": (
@@ -48,6 +55,7 @@ class ContainerHealthCommand(CliCommandPort):
                 "accepts": [
                     "--container",
                 ],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (

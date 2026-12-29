@@ -1,6 +1,7 @@
 import json
 from typing import Any, Dict, List, Optional, Tuple, Type
 
+from ontobdc.cli.adapter.example import CommandExamples
 from ontobdc.cli.adapter.tree import CommandTreeAdapter
 from ontobdc.cli.domain.port.response import ResponseWidgetAdapterPort
 from ontobdc.cli.component.widget.tree import TreeWidget
@@ -278,6 +279,13 @@ class HelpCommandResponseWidgetAdapter(BaseResponseWidgetAdapter):
                 widgets.append(TextWidget(heading=self._format_label(key)))
                 widgets.append(CodeBlockWidget(text=CommandTreeAdapter.render_catalog(value)))
                 continue
+            if key == "Examples" and isinstance(value, list):
+                if plain_pairs:
+                    widgets.append(KeyValueWidget(pairs=plain_pairs))
+                    plain_pairs = []
+                widgets.append(TextWidget(heading=self._format_label(key)))
+                widgets.append(CodeBlockWidget(text=CommandExamples.as_shell(value)))
+                continue
             if isinstance(value, str) and "\n" in value.strip():
                 label: str = self._format_label(key)
                 if plain_pairs:
@@ -429,7 +437,9 @@ class HealthCheckCommandResponseWidgetAdapter(BaseResponseWidgetAdapter):
 class ExceptionCommandResponseWidgetAdapter(BaseResponseWidgetAdapter):
     response_type: Type[CommandResponse] = ExceptionCommandResponse
 
-    SUGGESTION_KEY: str = "did you mean"
+    LIST_KEYS: Tuple[str, ...] = ("problems", "did you mean")
+    EXAMPLES_KEY: str = "examples"
+    NEXT_STEPS_KEY: str = "next_steps"
 
     def widgets(self, response: CommandResponse) -> List[Any]:
         content: Dict[str, Any] = response.content if isinstance(response.content, dict) else {}
@@ -437,26 +447,35 @@ class ExceptionCommandResponseWidgetAdapter(BaseResponseWidgetAdapter):
         traceback_text: Optional[str] = str(content.get("traceback") or "").strip() or None
 
         widgets: List[Any] = [ErrorWidget(message=message, traceback=traceback_text)]
-        widgets.extend(self._suggestion_widgets(content))
+        for key in self.LIST_KEYS:
+            widgets.extend(self._list_widgets(key, content))
+        widgets.extend(self._example_widgets(content))
+        widgets.extend(self._list_widgets(self.NEXT_STEPS_KEY, content))
 
         return widgets
 
-    def _suggestion_widgets(self, content: Dict[str, Any]) -> List[Any]:
-        """Render the commands closest to the rejected invocation, if any.
+    def _list_widgets(self, key: str, content: Dict[str, Any]) -> List[Any]:
+        """Render one list of the failure as its own labeled block, if it has any item.
 
-        The error widget shows the failure alone; the suggestions belong
-        beside it as their own labeled block so the reader sees the forms
-        the CLI accepts without having to read them out of the message.
+        The error widget shows the failure alone; what is wrong, the forms
+        the CLI accepts and what to do next belong beside it, so the reader
+        does not have to read them out of the message.
         """
-        suggested_commands: Any = content.get(self.SUGGESTION_KEY)
-        if not isinstance(suggested_commands, list) or not suggested_commands:
+        items: Any = content.get(key)
+        if not isinstance(items, list) or not items:
+            return []
+
+        return [TextWidget(heading=self._format_label(key), body="\n".join(f"- {item}" for item in items))]
+
+    def _example_widgets(self, content: Dict[str, Any]) -> List[Any]:
+        """Render the examples as a block of the shell, to be copied as it is."""
+        examples: Any = content.get(self.EXAMPLES_KEY)
+        if not isinstance(examples, list) or not examples:
             return []
 
         return [
-            TextWidget(
-                heading=self._format_label(self.SUGGESTION_KEY),
-                body="\n".join(f"- {command}" for command in suggested_commands),
-            )
+            TextWidget(heading=self._format_label(self.EXAMPLES_KEY)),
+            CodeBlockWidget(text=CommandExamples.as_shell(examples)),
         ]
 
 

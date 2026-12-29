@@ -21,10 +21,10 @@ class ContextEntityInspectCommand(CliCommandPort):
             {
                 "accepts": ["--entity"],
                 "valued": True,
-                "optional": True,
+                "value_optional": True,
                 "parameter": "entity_id",
                 "description": (
-                    "IRI of the entity to inspect. When omitted, list every "
+                    "IRI of the entity to inspect. Without a value, list every "
                     "entity brasidatacenter publishes."
                 ),
                 "type": "str",

@@ -25,7 +25,15 @@ class ContainerDeleteDatasetCommand(CliCommandPort):
         description="Delete a dataset of a selected container: unregister it, and with --purge delete its folder too.",
         arguments=[
             {
+                "accepts": ["--delete-dataset"],
+                "valued": True,
+                "parameter": "dataset_name",
+                "description": "Name of the dataset to unregister from the container.",
+                "type": "str",
+            },
+            {
                 "accepts": ["--container"],
+                "optional": True,
                 "valued": True,
                 "parameter": "container",
                 "description": (
@@ -36,6 +44,7 @@ class ContainerDeleteDatasetCommand(CliCommandPort):
             },
             {
                 "accepts": ["--purge"],
+                "optional": True,
                 "valued": False,
                 "description": "Also delete the folder of the dataset from the disk. Without it the disk is left as it is.",
                 "type": "bool",

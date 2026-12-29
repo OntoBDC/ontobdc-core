@@ -1,5 +1,6 @@
 from typing import Any, ClassVar, Dict, List, Tuple, Type
 
+from ontobdc.comment import DESCRIPTION
 from ontobdc.cli.adapter.tree import CommandTreeAdapter
 from ontobdc.cli.adapter.logger import NullLogRepository
 from ontobdc.shared.adapter.loader import CommandLoader
@@ -22,7 +23,7 @@ class CommentBaseCommand(CliCommandPort, LoggerAwarePort):
     METADATA: CliCommandMetadata = CliCommandMetadata(
         id="comment_base",
         logical_component="comment",
-        description="Base comment component command handler.",
+        description=DESCRIPTION["en"],
         depends_on=None,
         arguments=[
             {
