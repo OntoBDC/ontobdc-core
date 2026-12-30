@@ -30,7 +30,10 @@ class AnnotationUpdateCommand(CliCommandPort):
     context carries, like a new annotation; OntoBDC has no default
     repository, so without one this fails, before anything is read.
 
-    ``--related`` replaces the related documents with the files it names.
+    ``--related`` adds the files it names to the related documents, without
+    repeating a file already linked. ``--replace-related`` sets the related
+    documents to exactly the files it names. ``--unrelate`` removes the files
+    it names. Only one of those three flags may be used in one command.
     """
 
     METADATA: CliCommandMetadata = CliCommandMetadata(
@@ -47,7 +50,7 @@ class AnnotationUpdateCommand(CliCommandPort):
                 "usage": (
                     'ontobdc annotation --guid <id> [--type "<type>"] '
                     '[--title "<title>"] [--text "<text>"] [--author "<author>"] [--completed-at <ISO-8601>] '
-                    "[--related <file>]... [--container <id>]"
+                    "[--related <file>]... [--replace-related <file>]... [--unrelate <file>]... [--container <id>]"
                 ),
             },
             {
@@ -99,8 +102,30 @@ class AnnotationUpdateCommand(CliCommandPort):
                 "optional": True,
                 "valued": True,
                 "description": (
+                    "File of the container to add to the related documents "
+                    "of the annotation; repeat it for each file. A file "
+                    "already linked is left as it is."
+                ),
+                "type": "Path",
+            },
+            {
+                "accepts": ["--replace-related"],
+                "optional": True,
+                "valued": True,
+                "description": (
                     "File of the container the annotation refers to; repeat "
-                    "it for each file. They replace the related documents."
+                    "it for each file. They become the related documents, "
+                    "replacing the previous list."
+                ),
+                "type": "Path",
+            },
+            {
+                "accepts": ["--unrelate"],
+                "optional": True,
+                "valued": True,
+                "description": (
+                    "File of the container to remove from the related "
+                    "documents of the annotation; repeat it for each file."
                 ),
                 "type": "Path",
             },
@@ -118,7 +143,23 @@ class AnnotationUpdateCommand(CliCommandPort):
     COMPONENT: ClassVar[str] = "annotate"
     GUID_FLAG: ClassVar[str] = "--guid"
     RELATED_FLAG: ClassVar[str] = "--related"
-    CHANGE_FLAGS: ClassVar[List[str]] = ["--type", "--title", "--text", "--author", "--related", "--completed-at"]
+    REPLACE_RELATED_FLAG: ClassVar[str] = "--replace-related"
+    UNRELATE_FLAG: ClassVar[str] = "--unrelate"
+    RELATED_LIST_FLAGS: ClassVar[List[str]] = [
+        RELATED_FLAG,
+        REPLACE_RELATED_FLAG,
+        UNRELATE_FLAG,
+    ]
+    CHANGE_FLAGS: ClassVar[List[str]] = [
+        "--type",
+        "--title",
+        "--text",
+        "--author",
+        "--related",
+        "--replace-related",
+        "--unrelate",
+        "--completed-at",
+    ]
     OPTIONAL_FLAGS: ClassVar[List[str]] = ["--container"]
     GUID_KEY: ClassVar[str] = "annotation_guid"
     CONTAINER_KEY: ClassVar[str] = "container_path"
@@ -161,7 +202,7 @@ class AnnotationUpdateCommand(CliCommandPort):
             RequiredParameter.of(context, self.CONTAINER_KEY)
         ).expanduser().resolve()
         annotation: Annotation = AnnotationStore(repository, container_path).annotation(guid)
-        changes: Dict[str, Any] = self._changes(context, container_path)
+        changes: Dict[str, Any] = self._changes(context, container_path, annotation)
         updated: Annotation = Annotation.model_validate(
             {**annotation.model_dump(), **changes}
         )
@@ -178,7 +219,9 @@ class AnnotationUpdateCommand(CliCommandPort):
             },
         )
 
-    def _changes(self, context: Any, container_path: Path) -> Dict[str, Any]:
+    def _changes(
+        self, context: Any, container_path: Path, annotation: Annotation
+    ) -> Dict[str, Any]:
         """
         The fields of the annotation the arguments change, by model field.
         """
@@ -197,21 +240,75 @@ class AnnotationUpdateCommand(CliCommandPort):
         ):
             if flag in flags:
                 changes[field] = RequiredParameter.of(context, self.FIELD_BY_FLAG[flag])
+        related_flags: List[str] = [
+            flag for flag in self.RELATED_LIST_FLAGS if flag in flags
+        ]
+        if len(related_flags) > 1:
+            raise ValueError(
+                "Use only one of --related, --replace-related and --unrelate "
+                "in the same command."
+            )
         if self.RELATED_FLAG in flags:
-            changes["related_documents"] = [
-                str(ContainerDocumentIri.of(container_path, self._existing_file(path)))
-                for path in self._related_paths()
-            ]
+            changes["related_documents"] = self._appended(
+                annotation.related_documents,
+                self._document_iris(container_path, self.RELATED_FLAG),
+            )
+        if self.REPLACE_RELATED_FLAG in flags:
+            changes["related_documents"] = self._document_iris(
+                container_path, self.REPLACE_RELATED_FLAG
+            )
+        if self.UNRELATE_FLAG in flags:
+            changes["related_documents"] = self._without(
+                container_path,
+                annotation.related_documents,
+                self._paths_of(self.UNRELATE_FLAG),
+            )
 
         return changes
 
-    def _related_paths(self) -> List[str]:
+    def _document_iris(self, container_path: Path, flag: str) -> List[str]:
+        return [
+            str(ContainerDocumentIri.of(container_path, self._existing_file(path)))
+            for path in self._paths_of(flag)
+        ]
+
+    def _paths_of(self, flag: str) -> List[str]:
         args: List[str] = self._request.command_args
         return [
             args[position + 1]
             for position in range(0, len(args), 2)
-            if args[position] == self.RELATED_FLAG
+            if args[position] == flag
         ]
+
+    @staticmethod
+    def _appended(existing: List[str], incoming: List[str]) -> List[str]:
+        related: List[str] = list(existing)
+        iri: str
+        for iri in incoming:
+            if iri not in related:
+                related.append(iri)
+        return related
+
+    def _without(
+        self, container_path: Path, existing: List[str], paths: List[str]
+    ) -> List[str]:
+        removing: List[str] = []
+        missing: List[str] = []
+        path: str
+        for path in paths:
+            iri: str = str(
+                ContainerDocumentIri.of(container_path, self._existing_file(path))
+            )
+            if iri not in existing:
+                missing.append(path)
+            elif iri not in removing:
+                removing.append(iri)
+        if missing:
+            raise ValueError(
+                "The annotation is not related to " + ", ".join(missing) + "."
+            )
+        removed: set[str] = set(removing)
+        return [iri for iri in existing if iri not in removed]
 
     @staticmethod
     def _existing_file(path: str) -> Path:
@@ -226,7 +323,8 @@ class AnnotationUpdateCommand(CliCommandPort):
         """
         Report whether these scoped args are --guid, at least one of the
         fields to change, and optionally --container, each with a value, in
-        any order. Only --related may be repeated.
+        any order. --related, --replace-related and --unrelate may be
+        repeated.
         """
         if len(scoped_args) % 2 != 0:
             return False
@@ -239,7 +337,9 @@ class AnnotationUpdateCommand(CliCommandPort):
             + AnnotationUpdateCommand.OPTIONAL_FLAGS
         )
         singles: List[str] = [
-            flag for flag in flags if flag != AnnotationUpdateCommand.RELATED_FLAG
+            flag
+            for flag in flags
+            if flag not in AnnotationUpdateCommand.RELATED_LIST_FLAGS
         ]
         if len(set(singles)) != len(singles) or any(flag not in allowed for flag in flags):
             return False

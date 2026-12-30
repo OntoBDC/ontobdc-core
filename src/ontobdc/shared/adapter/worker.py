@@ -1,11 +1,11 @@
 import os
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Type
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Type, Union
 
 import yaml
 from sismic.io import import_from_yaml
-from sismic.model import Statechart
+from sismic.model import Event, Statechart
 from sismic.interpreter import Interpreter
 
 
@@ -25,6 +25,8 @@ class StateWorkerAdapter:
         self._statechart_file_path: Path = statechart_file_path
         self._statechart_data: Dict[str, Any] = self._load_statechart_data()
         self._bind_state_adapter_metadata()
+        self._interpreter: Optional[Interpreter] = None
+        self._visited: List[str] = []
 
     @property
     def name(self) -> str:
@@ -34,7 +36,17 @@ class StateWorkerAdapter:
     def get_state_sequence(self) -> List[str]:
         return StateWorkerAdapter.compute_state_sequence(self._statechart_data)
 
-    def work(self) -> List[str]:
+    @property
+    def interpreter(self) -> Interpreter:
+        if self._interpreter is None:
+            raise RuntimeError(f"Statechart '{self.name}' has no interpreter yet.")
+        return self._interpreter
+
+    def open(self, context: Optional[Mapping[str, Any]] = None) -> Interpreter:
+        """Create the interpreter and enter the initial state, without running further."""
+        if self._interpreter is not None:
+            return self._interpreter
+
         initial_state: Any = self._handler.current_state
         if hasattr(self._logger, "log_info"):
             self._logger.log_info(
@@ -45,16 +57,51 @@ class StateWorkerAdapter:
         initial_state_code: str = initial_state.value.strip("_")
         statechart.state_for(statechart.root).initial = initial_state_code
 
-        context: Dict[str, Any] = {
+        initial_context: Dict[str, Any] = {
             "handler": self._handler,
             self._state_context_name: self._state_adapter,
         }
-        interpreter: Interpreter = Interpreter(statechart, initial_context=context)
+        if context:
+            initial_context.update(dict(context))
+        interpreter: Interpreter = Interpreter(statechart, initial_context=initial_context)
+        self._interpreter = interpreter
         self._bind_current_interpreter_state(interpreter, fallback_state=initial_state)
-        visited_states: List[str] = [self._handler.current_state.value]
+        self._visited = [self._handler.current_state.value]
+        return interpreter
 
+    def bind(self, interpreter_or_callable: Union[Interpreter, Callable[[Event], Any]]) -> Callable[[Any], Any]:
+        """Propagate events this interpreter sends to another interpreter or a callable."""
+        return self.open().bind(interpreter_or_callable)
+
+    def queue(self, event: Union[str, Event], **parameters: Any) -> None:
+        """Queue an external event for the next run."""
+        interpreter = self.open()
+        if isinstance(event, Event):
+            interpreter.queue(event)
+            return
+        interpreter.queue(event, **parameters)
+
+    def work(
+        self,
+        event: Optional[Union[str, Event]] = None,
+        event_data: Optional[Mapping[str, Any]] = None,
+        bind: Optional[Sequence[Union[Interpreter, Callable[[Event], Any]]]] = None,
+        context: Optional[Mapping[str, Any]] = None,
+        wait: bool = False,
+    ) -> List[str]:
+        interpreter = self.open(context)
+        if bind:
+            for target in bind:
+                interpreter.bind(target)
+        if event is not None:
+            if isinstance(event, Event):
+                interpreter.queue(event)
+            else:
+                interpreter.queue(event, **dict(event_data or {}))
+
+        initial_state_code: str = self._handler.current_state.value.strip("_")
         if self._is_final_state(initial_state_code):
-            return visited_states
+            return list(self._visited)
 
         while not interpreter.final:
             previous_state: Any = self._handler.current_state
@@ -69,14 +116,16 @@ class StateWorkerAdapter:
             current_configuration: List[str] = list(getattr(interpreter, "configuration", []))
 
             if current_state == previous_state and current_configuration == previous_configuration:
+                if wait:
+                    return list(self._visited)
                 raise RuntimeError(
                     f"State stuck at {current_state.value.strip('_')}. No transition was made.",
                 )
 
-            if visited_states[-1] != current_state.value:
-                visited_states.append(current_state.value)
+            if self._visited[-1] != current_state.value:
+                self._visited.append(current_state.value)
 
-        return visited_states
+        return list(self._visited)
 
     def _load_statechart_data(self) -> Dict[str, Any]:
         with open(self._statechart_file_path, "r", encoding="utf-8") as file_handle:
